@@ -1,6 +1,10 @@
 package io.hibihako.app.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -39,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +61,12 @@ import io.hibihako.app.R
 import io.hibihako.app.data.Appearance
 import io.hibihako.app.data.ThemeColorSource
 import io.hibihako.app.data.ThemeMode
+import io.hibihako.app.data.compareReleaseVersions
 import io.hibihako.app.data.exportResolutions
+import io.hibihako.app.data.hibihakoProjectUrl
+import io.hibihako.app.data.latestReleaseTag
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 internal enum class SettingsPage { Main, Tags, About }
 
@@ -223,6 +233,9 @@ private val ThemeMode.label: Int
 @Composable
 internal fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
     val icon = remember(context) {
         context.applicationInfo.loadIcon(context.packageManager).toBitmap(width = 192, height = 192)
             .asImageBitmap()
@@ -230,6 +243,14 @@ internal fun AboutScreen(onBack: () -> Unit) {
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
+    fun openLink(url: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.cannot_open_link, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     SettingsLayout(R.string.about, onBack) {
         Image(icon, contentDescription = null, modifier = Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
@@ -238,7 +259,85 @@ internal fun AboutScreen(onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
+        SettingRow(
+            label = stringResource(R.string.check_for_updates),
+            enabled = !checking,
+            onClick = {
+                checking = true
+                scope.launch {
+                    try {
+                        val tag = latestReleaseTag()
+                        updateResult = if (tag == null) UpdateResult.NoPublicRelease else UpdateResult.Published(tag)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        updateResult = UpdateResult.Failed
+                    } finally {
+                        checking = false
+                    }
+                }
+            },
+        ) {
+            if (checking) {
+                Text(stringResource(R.string.checking_for_updates), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        SettingsLink(R.string.project_link, enabled = true) { openLink(hibihakoProjectUrl) }
     }
+
+    updateResult?.let { result ->
+        UpdateResultDialog(
+            result = result,
+            installedVersion = version,
+            openRelease = { tag ->
+                updateResult = null
+                openLink("$hibihakoProjectUrl/releases/tag/${Uri.encode(tag)}")
+            },
+            onDismiss = { updateResult = null },
+        )
+    }
+}
+
+private sealed interface UpdateResult {
+    data object NoPublicRelease : UpdateResult
+    data object Failed : UpdateResult
+    data class Published(val tag: String) : UpdateResult
+}
+
+@Composable
+private fun UpdateResultDialog(
+    result: UpdateResult,
+    installedVersion: String,
+    openRelease: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val tag = (result as? UpdateResult.Published)?.tag
+    val comparison = tag?.let { compareReleaseVersions(it, installedVersion) }
+    val releaseToOpen = tag?.takeIf { comparison == null || comparison > 0 }
+    val message = when (result) {
+        UpdateResult.NoPublicRelease -> stringResource(R.string.no_github_release)
+        UpdateResult.Failed -> stringResource(R.string.update_check_failed)
+        is UpdateResult.Published -> when {
+            comparison == null -> stringResource(R.string.github_latest_release, result.tag, installedVersion)
+            comparison > 0 -> stringResource(R.string.github_update_available, result.tag, installedVersion)
+            else -> stringResource(R.string.github_no_update, installedVersion)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.check_for_updates)) },
+        text = { Text(message) },
+        confirmButton = {
+            if (releaseToOpen == null) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.confirm)) }
+            } else {
+                TextButton(onClick = { openRelease(releaseToOpen) }) { Text(stringResource(R.string.view_release_page)) }
+            }
+        },
+        dismissButton = if (releaseToOpen != null) {
+            { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+        } else null,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
