@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hibihako</string>
+    <string name="all_tags">全部</string>
+    <string name="untagged">无标签</string>
+    <string name="filter_tags">切换标签</string>
+    <string name="settings">设置</string>
+    <string name="search">查找</string>
+    <string name="add_anniversary">新增纪念日</string>
+    <string name="anniversary_name">事件名称</string>
+    <string name="anniversary_tag">标签</string>
+    <string name="reserved_tag">「全部」是内置筛选项</string>
+    <string name="save">保存</string>
+    <string name="confirm">确定</string>
+    <string name="cancel">取消</string>
+    <string name="save_failed">保存失败，请重试</string>
+    <string name="no_anniversaries">暂无纪念日</string>
+    <string name="date_today">今天</string>
+    <string name="date_future">还有</string>
+    <string name="date_past">已经</string>
+    <string name="day_unit">天</string>
+</resources>
