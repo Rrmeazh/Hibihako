@@ -253,7 +253,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
 
     SettingsLayout(R.string.about, onBack) {
         Image(icon, contentDescription = null, modifier = Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)))
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.about_app_name), style = MaterialTheme.typography.headlineSmall)
         Text(
             stringResource(R.string.app_version, version),
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,4 +1,4 @@
-# Hibihako
+# Hibihako / 日々箱
 
 Hibihako 是一款 Android 纪念日与倒数日应用。首页展示事件名称、日期、星期、标签，以及距离今天还有几天或已经过了几天。
 

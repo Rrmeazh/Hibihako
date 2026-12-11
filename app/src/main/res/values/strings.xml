@@ -31,6 +31,7 @@
     <string name="theme_color_wheel">色盘</string>
     <string name="theme_color_brightness">亮度 %1$d%%</string>
     <string name="about">关于</string>
+    <string name="about_app_name">Hibihako / 日々箱</string>
     <string name="app_version">版本 %1$s</string>
     <string name="check_for_updates">检查更新</string>
     <string name="checking_for_updates">正在检查…</string>
