@@ -32,7 +32,12 @@ kotlin {
 }
 
 ksp {
-    arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.absolutePath)
+    val schemaDirectory = if (providers.gradleProperty("exportRoomSchema").orNull == "true") {
+        layout.projectDirectory.dir("schemas")
+    } else {
+        layout.buildDirectory.dir("room-schemas").get()
+    }
+    arg("room.schemaLocation", schemaDirectory.asFile.absolutePath)
 }
 
 dependencies {
@@ -41,6 +46,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.datastore:datastore-preferences:1.1.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.room:room-runtime:2.7.2")

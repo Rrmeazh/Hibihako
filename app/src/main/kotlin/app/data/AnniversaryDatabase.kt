@@ -39,6 +39,8 @@ internal data class AnniversaryEntity(
     val name: String,
     val epochDay: Long,
     val tagId: Long?,
+    val backgroundColor: Int? = null,
+    val backgroundPhoto: ByteArray? = null,
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
 )
 
@@ -47,17 +49,32 @@ internal data class StoredAnniversary(
     val name: String,
     val epochDay: Long,
     val tag: String?,
+    val backgroundColor: Int?,
+    val hasBackgroundPhoto: Boolean,
 )
 
 @Dao
 internal interface AnniversaryDao {
     @Query(
         """
-        SELECT anniversaries.id, anniversaries.name, anniversaries.epochDay, tags.name AS tag
+        SELECT anniversaries.id, anniversaries.name, anniversaries.epochDay, tags.name AS tag,
+            anniversaries.backgroundColor, (anniversaries.backgroundPhoto IS NOT NULL) AS hasBackgroundPhoto
         FROM anniversaries LEFT JOIN tags ON tags.id = anniversaries.tagId
         """,
     )
     fun observeAll(): Flow<List<StoredAnniversary>>
+
+    @Query("SELECT name FROM tags ORDER BY name")
+    fun observeTags(): Flow<List<String>>
+
+    @Query("SELECT backgroundPhoto FROM anniversaries WHERE id = :id")
+    fun observeBackgroundPhoto(id: Long): Flow<ByteArray?>
+
+    @Query("SELECT backgroundPhoto FROM anniversaries WHERE id = :id")
+    suspend fun getBackgroundPhoto(id: Long): ByteArray?
+
+    @Query("UPDATE anniversaries SET backgroundColor = :color, backgroundPhoto = :photo WHERE id = :id")
+    suspend fun setBackground(id: Long, color: Int?, photo: ByteArray?): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTag(tag: TagEntity): Long
@@ -67,6 +84,12 @@ internal interface AnniversaryDao {
 
     @Insert
     suspend fun insertAnniversary(anniversary: AnniversaryEntity)
+
+    @Query("UPDATE anniversaries SET name = :name, epochDay = :epochDay, tagId = :tagId WHERE id = :id")
+    suspend fun updateAnniversary(id: Long, name: String, epochDay: Long, tagId: Long?): Int
+
+    @Query("DELETE FROM anniversaries WHERE id = :id")
+    suspend fun deleteAnniversary(id: Long)
 }
 
 @Database(entities = [AnniversaryEntity::class, TagEntity::class], version = 1)
@@ -75,7 +98,7 @@ internal abstract class AnniversaryDatabase : RoomDatabase() {
 
     companion object {
         fun open(context: Context): AnniversaryDatabase =
-            Room.databaseBuilder(context.applicationContext, AnniversaryDatabase::class.java, "hibihako.db")
+            Room.databaseBuilder(context.applicationContext, AnniversaryDatabase::class.java, "anniversaries.db")
                 .build()
     }
 }
@@ -84,14 +107,36 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
     private val dao = database.anniversaries()
 
     val records: Flow<List<StoredAnniversary>> = dao.observeAll()
+    val tags: Flow<List<String>> = dao.observeTags()
 
-    suspend fun add(name: String, date: LocalDate, tag: String?) {
+    fun backgroundPhoto(id: Long): Flow<ByteArray?> = dao.observeBackgroundPhoto(id)
+
+    suspend fun setBackground(id: Long, color: Int?, photo: ByteArray?): ByteArray? = database.withTransaction {
+        val previousPhoto = dao.getBackgroundPhoto(id)
+        check(dao.setBackground(id, color, photo) == 1) { "Anniversary $id no longer exists" }
+        previousPhoto
+    }
+
+    suspend fun save(id: Long?, name: String, date: LocalDate, tag: String?) {
         database.withTransaction {
             val tagId = tag?.let {
                 val inserted = dao.insertTag(TagEntity(name = it))
                 if (inserted == -1L) dao.findTagId(it) else inserted
             }
-            dao.insertAnniversary(AnniversaryEntity(name = name, epochDay = date.toEpochDay(), tagId = tagId))
+            val epochDay = date.toEpochDay()
+            if (id == null) {
+                dao.insertAnniversary(AnniversaryEntity(name = name, epochDay = epochDay, tagId = tagId))
+            } else {
+                check(dao.updateAnniversary(id, name, epochDay, tagId) == 1) {
+                    "Anniversary ${id} no longer exists"
+                }
+            }
         }
+    }
+
+    suspend fun delete(id: Long): ByteArray? = database.withTransaction {
+        val previousPhoto = dao.getBackgroundPhoto(id)
+        dao.deleteAnniversary(id)
+        previousPhoto
     }
 }

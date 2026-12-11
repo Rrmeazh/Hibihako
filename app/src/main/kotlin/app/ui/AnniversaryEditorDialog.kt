@@ -3,12 +3,14 @@ package io.hibihako.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -28,6 +30,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
@@ -37,28 +41,67 @@ import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AddAnniversaryDialog(
+internal fun AnniversaryEditorDialog(
+    record: AnniversaryCardData?,
     today: LocalDate,
     tags: List<String>,
-    saveStatus: SaveStatus,
+    editStatus: EditStatus,
     onSave: (String, LocalDate, String?) -> Unit,
+    onDelete: (() -> Unit)?,
+    onClearError: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var tag by rememberSaveable { mutableStateOf("") }
-    var epochDay by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    var name by rememberSaveable { mutableStateOf(record?.name.orEmpty()) }
+    var tag by rememberSaveable { mutableStateOf(record?.tag.orEmpty()) }
+    var epochDay by rememberSaveable { mutableStateOf((record?.date ?: today).toEpochDay()) }
     var choosingDate by rememberSaveable { mutableStateOf(false) }
     var choosingTag by rememberSaveable { mutableStateOf(false) }
+    var confirmingDeletion by rememberSaveable { mutableStateOf(false) }
     val date = LocalDate.ofEpochDay(epochDay)
     val untagged = stringResource(R.string.untagged)
     val all = stringResource(R.string.all_tags)
     val tagName = tag.trim()
     val invalidTag = tagName == all
-    val editable = saveStatus == SaveStatus.Idle || saveStatus == SaveStatus.Failed
+    val editable = editStatus == EditStatus.Idle || editStatus == EditStatus.Failed
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val deleteColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+
+    if (confirmingDeletion && record != null && onDelete != null) {
+        val cancelDeletion = {
+            confirmingDeletion = false
+            onClearError()
+        }
+        AlertDialog(
+            onDismissRequest = { if (editable) cancelDeletion() },
+            title = { Text(stringResource(R.string.delete_anniversary)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.confirm_delete_anniversary, record.name))
+                    if (editStatus == EditStatus.Failed) {
+                        Text(stringResource(R.string.delete_failed), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onDelete, enabled = editable, colors = deleteColors) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = cancelDeletion, enabled = editable) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+        return
+    }
 
     AlertDialog(
         onDismissRequest = { if (editable) onDismiss() },
-        title = { Text(stringResource(R.string.add_anniversary)) },
+        title = {
+            Text(stringResource(if (record == null) R.string.add_anniversary else R.string.edit_anniversary))
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -95,7 +138,14 @@ internal fun AddAnniversaryDialog(
                             null
                         },
                         trailingIcon = {
-                            IconButton(onClick = { choosingTag = true }, enabled = editable) {
+                            IconButton(
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    choosingTag = true
+                                },
+                                enabled = editable,
+                            ) {
                                 Icon(Icons.Default.ArrowDropDown, stringResource(R.string.filter_tags))
                             }
                         },
@@ -109,25 +159,43 @@ internal fun AddAnniversaryDialog(
                         }
                     }
                 }
-                if (saveStatus == SaveStatus.Failed) {
+                if (editStatus == EditStatus.Failed) {
                     Text(stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
                 }
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = editable && name.isNotBlank() && !invalidTag,
-                onClick = {
-                    val optionalTag = tagName.takeUnless { it.isEmpty() || it == untagged }
-                    onSave(name.trim(), date, optionalTag)
-                },
+            Row(
+                modifier = if (onDelete != null) Modifier.fillMaxWidth() else Modifier,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = editable) {
-                Text(stringResource(R.string.cancel))
+                val actionModifier = if (onDelete != null) Modifier.weight(1f) else Modifier
+                if (onDelete != null) {
+                    TextButton(
+                        modifier = actionModifier,
+                        onClick = {
+                            onClearError()
+                            confirmingDeletion = true
+                        },
+                        enabled = editable,
+                        colors = deleteColors,
+                    ) {
+                        Text(stringResource(R.string.delete))
+                    }
+                }
+                TextButton(modifier = actionModifier, onClick = onDismiss, enabled = editable) {
+                    Text(stringResource(R.string.cancel))
+                }
+                TextButton(
+                    modifier = actionModifier,
+                    enabled = editable && name.isNotBlank() && !invalidTag,
+                    onClick = {
+                        val optionalTag = tagName.takeUnless { it.isEmpty() || it == untagged }
+                        onSave(name.trim(), date, optionalTag)
+                    },
+                ) {
+                    Text(stringResource(R.string.save))
+                }
             }
         },
     )
