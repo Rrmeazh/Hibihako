@@ -12,6 +12,7 @@ import io.hibihako.app.data.AppPreferences
 import io.hibihako.app.data.BackgroundImage
 import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.BackgroundPhotoStore
+import io.hibihako.app.data.DuplicateTagNameException
 import io.hibihako.app.data.defaultExportResolution
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -28,6 +29,7 @@ import kotlinx.coroutines.withContext
 
 internal enum class EditStatus { Idle, Working, Saved, Deleted, Failed }
 internal enum class BackgroundStatus { Idle, Saving, Failed }
+internal enum class TagEditStatus { Idle, Working, Completed, Duplicate, Failed }
 
 internal class AnniversaryViewModel(application: Application) : AndroidViewModel(application) {
     private val database = AnniversaryDatabase.open(application)
@@ -54,6 +56,38 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     val editStatus = mutableEditStatus.asStateFlow()
     private val mutableBackgroundStatus = MutableStateFlow(BackgroundStatus.Idle)
     val backgroundStatus = mutableBackgroundStatus.asStateFlow()
+    private val mutableTagEditStatus = MutableStateFlow(TagEditStatus.Idle)
+    val tagEditStatus = mutableTagEditStatus.asStateFlow()
+
+    fun saveTag(id: Long?, name: String) {
+        changeTag { repository.saveTag(id, name.trim()) }
+    }
+
+    fun deleteTag(id: Long) {
+        changeTag { repository.deleteTag(id) }
+    }
+
+    fun clearTagEditStatus() {
+        mutableTagEditStatus.value = TagEditStatus.Idle
+    }
+
+    private fun changeTag(change: suspend () -> Unit) {
+        if (mutableTagEditStatus.value == TagEditStatus.Working) return
+        mutableTagEditStatus.value = TagEditStatus.Working
+        viewModelScope.launch {
+            try {
+                change()
+                mutableTagEditStatus.value = TagEditStatus.Completed
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: DuplicateTagNameException) {
+                mutableTagEditStatus.value = TagEditStatus.Duplicate
+            } catch (error: Exception) {
+                Log.e("Hibihako", "Could not change tag", error)
+                mutableTagEditStatus.value = TagEditStatus.Failed
+            }
+        }
+    }
 
     fun backgroundPhoto(id: Long): Flow<BackgroundImage?> = repository.backgroundPhoto(id)
         .distinctUntilChanged { previous, next -> previous.contentEquals(next) }

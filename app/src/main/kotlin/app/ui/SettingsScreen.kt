@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,7 +41,12 @@ import io.hibihako.app.data.exportResolutions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreen(exportResolution: Int, onResolutionChange: (Int) -> Unit, onBack: () -> Unit) {
+internal fun SettingsScreen(
+    exportResolution: Int,
+    onResolutionChange: (Int) -> Unit,
+    onManageTags: () -> Unit,
+    onBack: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     var choosingResolution by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -60,26 +66,16 @@ internal fun SettingsScreen(exportResolution: Int, onResolutionChange: (Int) -> 
         Column(
             modifier = Modifier.fillMaxWidth().padding(insets).padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(
-                modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                color = colors.surface,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, colors.outlineVariant),
+            SettingRow(
+                label = stringResource(R.string.default_export_resolution),
+                onClick = { choosingResolution = true },
             ) {
-                Row(
-                    modifier = Modifier.clickable { choosingResolution = true }
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.default_export_resolution),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(stringResource(R.string.export_resolution_value, exportResolution), color = colors.primary)
-                }
+                Text(stringResource(R.string.export_resolution_value, exportResolution), color = colors.primary)
+            }
+            SettingRow(label = stringResource(R.string.tag_management), onClick = onManageTags) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
             }
         }
     }
@@ -114,5 +110,25 @@ internal fun SettingsScreen(exportResolution: Int, onResolutionChange: (Int) -> 
                 TextButton(onClick = { choosingResolution = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
+    }
+}
+
+@Composable
+private fun SettingRow(label: String, onClick: () -> Unit, trailing: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
+        color = colors.surface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            trailing()
+        }
     }
 }

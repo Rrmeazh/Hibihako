@@ -74,6 +74,8 @@ internal data class AnniversaryCardData(
 internal val anniversaryDateFormatter =
     DateTimeFormatter.ofPattern("uuuu年M月d日 EEEE", Locale.SIMPLIFIED_CHINESE)
 
+private const val untaggedFilterId = 0L
+
 @Composable
 internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
     val context = LocalContext.current
@@ -84,11 +86,19 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
     val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
     val exportResolution by viewModel.exportResolution.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
-    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
+    val searchListState = rememberLazyListState()
+    val tagNames = remember(tags) { tags.map { it.name } }
+    val untagged = stringResource(R.string.untagged)
+    var selectedTagId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selectedTag = if (selectedTagId == untaggedFilterId) untagged
+    else tags.firstOrNull { it.id == selectedTagId }?.name
     var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var sharing by rememberSaveable { mutableStateOf(false) }
     var showingSettings by rememberSaveable { mutableStateOf(false) }
+    var managingTags by rememberSaveable { mutableStateOf(false) }
+    var showingSearch by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     val currentId = detailId
     val currentRecord = records?.firstOrNull { it.id == currentId }
     val photoFlow = remember(viewModel, currentId) {
@@ -100,11 +110,13 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
         photo.takeIf { currentRecord?.hasBackgroundPhoto == true },
     )
 
-    BackHandler(enabled = showingSettings || currentId != null && !editing) {
+    BackHandler(enabled = !editing && (showingSettings || showingSearch || currentId != null)) {
         when {
+            managingTags -> managingTags = false
             showingSettings -> showingSettings = false
             sharing -> sharing = false
-            else -> detailId = null
+            detailId != null -> detailId = null
+            showingSearch -> showingSearch = false
         }
     }
 
@@ -116,7 +128,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
     }
     LaunchedEffect(editStatus) {
         if (editStatus == EditStatus.Saved || editStatus == EditStatus.Deleted) {
-            if (editStatus == EditStatus.Saved && detailId == null) selectedTag = null
+            if (editStatus == EditStatus.Saved && detailId == null) selectedTagId = null
             if (editStatus == EditStatus.Deleted) {
                 detailId = null
                 sharing = false
@@ -132,22 +144,54 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
             sharing = false
         }
     }
-    if (showingSettings) {
+    if (managingTags) {
+        val tagEditStatus by viewModel.tagEditStatus.collectAsStateWithLifecycle()
+        TagManagementScreen(
+            tags = tags,
+            records = records.orEmpty(),
+            status = tagEditStatus,
+            onSave = viewModel::saveTag,
+            onDelete = viewModel::deleteTag,
+            onClearStatus = viewModel::clearTagEditStatus,
+            onBack = { managingTags = false },
+        )
+    } else if (showingSettings) {
         SettingsScreen(
             exportResolution = exportResolution,
             onResolutionChange = viewModel::setExportResolution,
+            onManageTags = { managingTags = true },
             onBack = { showingSettings = false },
+        )
+    } else if (currentId == null && showingSearch) {
+        AnniversarySearchScreen(
+            records = records.orEmpty(),
+            query = searchQuery,
+            today = today,
+            listState = searchListState,
+            onQueryChange = {
+                searchQuery = it
+                searchListState.requestScrollToItem(0)
+            },
+            onOpen = { detailId = it },
+            onBack = { showingSearch = false },
         )
     } else if (currentId == null) {
         HomeScreen(
             records = records.orEmpty(),
-            tags = tags,
+            tags = tagNames,
             selectedTag = selectedTag,
             today = today,
             listState = listState,
-            onSelectTag = { selectedTag = it },
+            onSelectTag = { name ->
+                selectedTagId = if (name == untagged) untaggedFilterId
+                else tags.firstOrNull { it.name == name }?.id
+            },
             onOpen = { detailId = it },
             onSettings = { showingSettings = true },
+            onSearch = {
+                searchQuery = ""
+                showingSearch = true
+            },
             onAdd = { editing = true },
         )
     } else if (sharing && currentRecord != null) {
@@ -175,7 +219,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
         AnniversaryEditorDialog(
             record = currentRecord,
             today = today,
-            tags = tags,
+            tags = tagNames,
             editStatus = editStatus,
             onSave = { name, date, tag -> viewModel.save(currentId, name, date, tag) },
             onDelete = currentId?.let { id -> { viewModel.delete(id) } },
@@ -205,12 +249,8 @@ internal fun HomeScreen(
     val colors = MaterialTheme.colorScheme
     val untagged = stringResource(R.string.untagged)
     val tagCounts = remember(records) { records.groupingBy { it.tag }.eachCount() }
-    val orderedRecords = remember(records, today, selectedTag, untagged) {
-        records.filter { selectedTag == null || (it.tag ?: untagged) == selectedTag }.sortedWith(
-            compareBy<AnniversaryCardData> { abs(it.daysFrom(today)) }
-                .thenBy { it.date }
-                .thenBy { it.id },
-        )
+    val filteredRecords = remember(records, selectedTag, untagged) {
+        records.filter { selectedTag == null || (it.tag ?: untagged) == selectedTag }
     }
     Scaffold(
         containerColor = colors.background,
@@ -234,21 +274,45 @@ internal fun HomeScreen(
             )
         },
     ) { insets ->
-        if (orderedRecords.isEmpty()) {
+        if (filteredRecords.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.no_anniversaries), color = colors.onSurfaceVariant)
             }
         } else {
-            LazyColumn(
-                state = listState,
+            AnniversaryCards(
+                records = filteredRecords,
+                today = today,
+                listState = listState,
+                onOpen = onOpen,
                 modifier = Modifier.fillMaxSize().padding(insets),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(orderedRecords, key = { it.id }) { record ->
-                    AnniversaryCard(record, today, onClick = { onOpen(record.id) })
-                }
-            }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AnniversaryCards(
+    records: List<AnniversaryCardData>,
+    today: LocalDate,
+    listState: LazyListState,
+    onOpen: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ordered = remember(records, today) {
+        records.sortedWith(
+            compareBy<AnniversaryCardData> { abs(it.daysFrom(today)) }
+                .thenBy { it.date }
+                .thenBy { it.id },
+        )
+    }
+    LazyColumn(
+        state = listState,
+        modifier = modifier,
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(ordered, key = { it.id }) { record ->
+            AnniversaryCard(record, today, onClick = { onOpen(record.id) })
         }
     }
 }

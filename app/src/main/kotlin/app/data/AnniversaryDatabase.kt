@@ -1,6 +1,7 @@
 package io.hibihako.app.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -22,6 +23,8 @@ internal data class TagEntity(
     @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
 )
+
+internal class DuplicateTagNameException : IllegalArgumentException("A tag with this name already exists")
 
 @Entity(
     tableName = "anniversaries",
@@ -64,8 +67,8 @@ internal interface AnniversaryDao {
     )
     fun observeAll(): Flow<List<StoredAnniversary>>
 
-    @Query("SELECT name FROM tags ORDER BY name")
-    fun observeTags(): Flow<List<String>>
+    @Query("SELECT * FROM tags ORDER BY name")
+    fun observeTags(): Flow<List<TagEntity>>
 
     @Query("SELECT backgroundPhoto FROM anniversaries WHERE id = :id")
     fun observeBackgroundPhoto(id: Long): Flow<ByteArray?>
@@ -81,6 +84,12 @@ internal interface AnniversaryDao {
 
     @Query("SELECT id FROM tags WHERE name = :name")
     suspend fun findTagId(name: String): Long
+
+    @Query("UPDATE tags SET name = :name WHERE id = :id")
+    suspend fun renameTag(id: Long, name: String): Int
+
+    @Query("DELETE FROM tags WHERE id = :id")
+    suspend fun deleteTag(id: Long)
 
     @Insert
     suspend fun insertAnniversary(anniversary: AnniversaryEntity)
@@ -107,7 +116,24 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
     private val dao = database.anniversaries()
 
     val records: Flow<List<StoredAnniversary>> = dao.observeAll()
-    val tags: Flow<List<String>> = dao.observeTags()
+    val tags: Flow<List<TagEntity>> = dao.observeTags()
+
+    suspend fun saveTag(id: Long?, name: String) {
+        if (id == null) {
+            if (dao.insertTag(TagEntity(name)) == -1L) throw DuplicateTagNameException()
+        } else {
+            val updated = try {
+                dao.renameTag(id, name)
+            } catch (_: SQLiteConstraintException) {
+                throw DuplicateTagNameException()
+            }
+            check(updated == 1) { "Tag $id no longer exists" }
+        }
+    }
+
+    suspend fun deleteTag(id: Long) {
+        dao.deleteTag(id)
+    }
 
     fun backgroundPhoto(id: Long): Flow<ByteArray?> = dao.observeBackgroundPhoto(id)
 
