@@ -93,10 +93,10 @@ internal fun AnniversaryColorPicker(
     onDismiss: () -> Unit,
 ) {
     var hex by rememberSaveable {
-        mutableStateOf(currentColor?.let { String.format(Locale.ROOT, "#%06X", it and 0xFFFFFF) }.orEmpty())
+        mutableStateOf(currentColor?.let(::formatHexColor).orEmpty())
     }
-    val digits = hex.trim().removePrefix("#")
-    val valid = digits.length == 6 && digits.all { it in "0123456789abcdefABCDEF" }
+    val parsedColor = parseHexColor(hex)
+    val invalid = hex.isNotBlank() && parsedColor == null
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.solid_background)) },
@@ -108,7 +108,7 @@ internal fun AnniversaryColorPicker(
                 backgroundColors.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                         row.forEach { color ->
-                            val label = String.format(Locale.ROOT, "#%06X", color and 0xFFFFFF)
+                            val label = formatHexColor(color)
                             Box(
                                 Modifier
                                     .size(48.dp)
@@ -126,8 +126,8 @@ internal fun AnniversaryColorPicker(
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.background_color_hint)) },
                     singleLine = true,
-                    isError = hex.isNotBlank() && !valid,
-                    supportingText = if (hex.isNotBlank() && !valid) {
+                    isError = invalid,
+                    supportingText = if (invalid) {
                         { Text(stringResource(R.string.background_color_invalid)) }
                     } else null,
                 )
@@ -137,7 +137,7 @@ internal fun AnniversaryColorPicker(
             }
         },
         confirmButton = {
-            TextButton(enabled = valid, onClick = { onColor((0xFF000000 or digits.toLong(16)).toInt()) }) {
+            TextButton(enabled = parsedColor != null, onClick = { parsedColor?.let(onColor) }) {
                 Text(stringResource(R.string.confirm))
             }
         },
@@ -145,6 +145,14 @@ internal fun AnniversaryColorPicker(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
+}
+
+internal fun formatHexColor(color: Int): String = String.format(Locale.ROOT, "#%06X", color and 0xFFFFFF)
+
+internal fun parseHexColor(value: String): Int? {
+    val digits = value.trim().removePrefix("#")
+    if (digits.length != 6 || digits.any { it !in "0123456789abcdefABCDEF" }) return null
+    return 0xFF000000.toInt() or digits.toInt(16)
 }
 
 @Composable

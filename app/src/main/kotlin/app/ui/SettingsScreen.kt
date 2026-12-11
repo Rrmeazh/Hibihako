@@ -1,19 +1,28 @@
 package io.hibihako.app.ui
 
+import android.os.Build
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,34 +38,226 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import io.hibihako.app.R
+import io.hibihako.app.data.Appearance
+import io.hibihako.app.data.ThemeColorSource
+import io.hibihako.app.data.ThemeMode
 import io.hibihako.app.data.exportResolutions
 
-@OptIn(ExperimentalMaterial3Api::class)
+internal enum class SettingsPage { Main, Tags, About }
+
 @Composable
 internal fun SettingsScreen(
     exportResolution: Int,
     onResolutionChange: (Int) -> Unit,
-    onManageTags: () -> Unit,
+    onOpen: (SettingsPage) -> Unit,
     onBack: () -> Unit,
+    navigationEnabled: Boolean,
+    themeSettings: @Composable () -> Unit,
+    backupSettings: @Composable () -> Unit,
+) {
+    var choosingResolution by rememberSaveable { mutableStateOf(false) }
+    SettingsLayout(R.string.settings, onBack, backEnabled = navigationEnabled) {
+        themeSettings()
+        SettingsLink(R.string.tag_management, enabled = navigationEnabled) { onOpen(SettingsPage.Tags) }
+        SettingRow(
+            label = stringResource(R.string.default_export_resolution),
+            onClick = { choosingResolution = true },
+        ) {
+            Text(
+                stringResource(R.string.export_resolution_value, exportResolution),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        backupSettings()
+        SettingsLink(R.string.about, enabled = navigationEnabled) { onOpen(SettingsPage.About) }
+    }
+
+    if (choosingResolution) {
+        SettingsChoices(
+            title = R.string.default_export_resolution,
+            options = exportResolutions,
+            selected = exportResolution,
+            label = { stringResource(R.string.export_resolution_value, it) },
+            onSelect = {
+                onResolutionChange(it)
+                choosingResolution = false
+            },
+            onDismiss = { choosingResolution = false },
+        )
+    }
+}
+
+@Composable
+internal fun ThemeSettings(
+    appearance: Appearance,
+    onModeChange: (ThemeMode) -> Unit,
+    onColorChange: (Int) -> Unit,
+    onWallpaperColor: () -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var choosingMode by rememberSaveable { mutableStateOf(false) }
+    var choosingColor by rememberSaveable { mutableStateOf(false) }
+    var editingColor by rememberSaveable { mutableStateOf(false) }
+    val wallpaperAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val colorSource = if (wallpaperAvailable) appearance.colorSource else ThemeColorSource.Custom
+    SettingsSection(R.string.theme_settings, expanded, onToggle = { expanded = !expanded }) {
+        SettingsItem(stringResource(R.string.dark_mode), onClick = { choosingMode = true }) {
+            Text(stringResource(appearance.mode.label), color = MaterialTheme.colorScheme.primary)
+        }
+        SettingsItem(stringResource(R.string.theme_color), onClick = { choosingColor = true }) {
+            val selection = if (colorSource == ThemeColorSource.Wallpaper) {
+                stringResource(R.string.theme_color_wallpaper)
+            } else {
+                formatHexColor(appearance.customColor)
+            }
+            Text(selection, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+
+    if (choosingMode) {
+        SettingsChoices(
+            title = R.string.dark_mode,
+            options = ThemeMode.entries,
+            selected = appearance.mode,
+            label = { stringResource(it.label) },
+            onSelect = {
+                onModeChange(it)
+                choosingMode = false
+            },
+            onDismiss = { choosingMode = false },
+        )
+    }
+    if (choosingColor) {
+        SettingsChoices(
+            title = R.string.theme_color,
+            options = ThemeColorSource.entries,
+            selected = colorSource,
+            label = {
+                stringResource(
+                    when (it) {
+                        ThemeColorSource.Custom -> R.string.choose_theme_color
+                        ThemeColorSource.Wallpaper -> if (wallpaperAvailable) {
+                            R.string.theme_color_wallpaper
+                        } else {
+                            R.string.theme_color_wallpaper_unavailable
+                        }
+                    },
+                )
+            },
+            enabled = { wallpaperAvailable || it == ThemeColorSource.Custom },
+            onSelect = {
+                choosingColor = false
+                when (it) {
+                    ThemeColorSource.Custom -> editingColor = true
+                    ThemeColorSource.Wallpaper -> onWallpaperColor()
+                }
+            },
+            onDismiss = { choosingColor = false },
+        )
+    }
+    if (editingColor) {
+        ThemeColorPicker(
+            initialColor = appearance.customColor,
+            onConfirm = {
+                onColorChange(it)
+                editingColor = false
+            },
+            onDismiss = { editingColor = false },
+        )
+    }
+}
+
+@Composable
+internal fun SettingsSection(
+    @StringRes label: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    toggleEnabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val description = stringResource(if (expanded) R.string.settings_expanded else R.string.settings_collapsed)
+    SettingsCard {
+        Column {
+            SettingsItem(
+                label = stringResource(label),
+                enabled = toggleEnabled,
+                onClick = onToggle,
+                modifier = Modifier.semantics { stateDescription = description },
+            ) {
+                Icon(
+                    if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, bottom = 6.dp)) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+private val ThemeMode.label: Int
+    @StringRes get() = when (this) {
+        ThemeMode.System -> R.string.follow_system
+        ThemeMode.Light -> R.string.light_mode
+        ThemeMode.Dark -> R.string.dark_mode_on
+    }
+
+@Composable
+internal fun AboutScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val icon = remember(context) {
+        context.applicationInfo.loadIcon(context.packageManager).toBitmap(width = 192, height = 192)
+            .asImageBitmap()
+    }
+    val version = remember(context) {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    }
+    SettingsLayout(R.string.about, onBack) {
+        Image(icon, contentDescription = null, modifier = Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)))
+        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
+        Text(
+            stringResource(R.string.app_version, version),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsLayout(
+    @StringRes title: Int,
+    onBack: () -> Unit,
+    backEnabled: Boolean = true,
+    content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    var choosingResolution by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         containerColor = colors.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings)) },
+                title = { Text(stringResource(title)) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, enabled = backEnabled) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
@@ -64,71 +265,110 @@ internal fun SettingsScreen(
         },
     ) { insets ->
         Column(
-            modifier = Modifier.fillMaxWidth().padding(insets).padding(horizontal = 24.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(insets).verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SettingRow(
-                label = stringResource(R.string.default_export_resolution),
-                onClick = { choosingResolution = true },
-            ) {
-                Text(stringResource(R.string.export_resolution_value, exportResolution), color = colors.primary)
-            }
-            SettingRow(label = stringResource(R.string.tag_management), onClick = onManageTags) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-            }
+            content()
         }
-    }
-
-    if (choosingResolution) {
-        AlertDialog(
-            onDismissRequest = { choosingResolution = false },
-            title = { Text(stringResource(R.string.default_export_resolution)) },
-            text = {
-                Column(Modifier.selectableGroup()) {
-                    exportResolutions.forEach { size ->
-                        val selected = size == exportResolution
-                        Row(
-                            modifier = Modifier.fillMaxWidth().selectable(
-                                selected = selected,
-                                role = Role.RadioButton,
-                                onClick = {
-                                    onResolutionChange(size)
-                                    choosingResolution = false
-                                },
-                            ).padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            RadioButton(selected = selected, onClick = null)
-                            Text(stringResource(R.string.export_resolution_value, size))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { choosingResolution = false }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
     }
 }
 
 @Composable
-private fun SettingRow(label: String, onClick: () -> Unit, trailing: @Composable () -> Unit) {
+private fun <T> SettingsChoices(
+    @StringRes title: Int,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    enabled: (T) -> Boolean = { true },
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
+        text = {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                options.forEach { option ->
+                    val optionEnabled = enabled(option)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().selectable(
+                            selected = option == selected,
+                            enabled = optionEnabled,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(option) },
+                        ).padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RadioButton(selected = option == selected, onClick = null, enabled = optionEnabled)
+                        Text(
+                            label(option),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (optionEnabled) 1f else 0.38f),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun SettingsLink(@StringRes label: Int, enabled: Boolean, onClick: () -> Unit) {
+    SettingRow(stringResource(label), enabled = enabled, onClick = onClick) {
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+    }
+}
+
+@Composable
+private fun SettingRow(
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    trailing: @Composable () -> Unit = {},
+) {
+    SettingsCard {
+        SettingsItem(label, enabled = enabled, onClick = onClick, trailing = trailing)
+    }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
         color = colors.surface,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, colors.outlineVariant),
+        content = content,
+    )
+}
+
+@Composable
+internal fun SettingsItem(
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            trailing()
-        }
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        trailing()
     }
 }

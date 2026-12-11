@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,19 +31,32 @@ internal class BackgroundPhotoStore(private val context: Context) {
     }
 
     suspend fun write(bitmap: Bitmap): ByteArray = withContext(Dispatchers.IO) {
+        val format = if (bitmap.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+        save { file ->
+            file.outputStream().use {
+                if (!bitmap.compress(format, 95, it)) throw IOException("Could not save background photo")
+            }
+        }
+    }
+
+    fun openEncoded(reference: ByteArray): InputStream =
+        resolve(reference)?.inputStream() ?: reference.inputStream()
+
+    suspend fun importEncoded(source: File): ByteArray = withContext(Dispatchers.IO) {
+        save { file -> source.copyTo(file) }
+    }
+
+    private fun save(writeFile: (File) -> Unit): ByteArray {
         if (!directory.isDirectory && !directory.mkdirs()) {
             throw IOException("Could not create background photo directory")
         }
         val name = UUID.randomUUID().toString()
         val file = File(directory, name)
-        val format = if (bitmap.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
         var saved = false
         try {
-            file.outputStream().use {
-                if (!bitmap.compress(format, 95, it)) throw IOException("Could not save background photo")
-            }
+            writeFile(file)
             saved = true
-            "photo:$name".encodeToByteArray()
+            return "photo:$name".encodeToByteArray()
         } finally {
             if (!saved) file.delete()
         }

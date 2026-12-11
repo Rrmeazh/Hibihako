@@ -1,0 +1,220 @@
+package io.hibihako.app.ui
+
+import android.graphics.Color as AndroidColor
+import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import io.hibihako.app.R
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private val wheelColors = listOf(
+    Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red,
+)
+private val saturationColors = listOf(Color.White, Color.White.copy(alpha = 0f))
+private val wheelThumbRadius = 9.dp
+
+@Composable
+internal fun ThemeColorPicker(initialColor: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
+    var hsv by rememberSaveable { mutableStateOf(colorHsv(initialColor)) }
+    var hex by rememberSaveable { mutableStateOf(formatHexColor(initialColor)) }
+    val parsedColor = parseHexColor(hex)
+    val invalid = hex.isNotBlank() && parsedColor == null
+    val shownColor = parsedColor ?: AndroidColor.HSVToColor(hsv)
+
+    fun updateColor(newHsv: FloatArray) {
+        hsv = newHsv
+        hex = formatHexColor(AndroidColor.HSVToColor(newHsv))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.choose_theme_color)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedTextField(
+                    value = hex,
+                    onValueChange = { newValue ->
+                        hex = newValue
+                        parseHexColor(newValue)?.let { hsv = colorHsv(it) }
+                    },
+                    modifier = Modifier.fillMaxWidth().showKeyboardOnTextTap(),
+                    label = { Text(stringResource(R.string.theme_color_hex)) },
+                    leadingIcon = {
+                        Box(
+                            Modifier.size(24.dp).background(Color(shownColor), CircleShape)
+                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Ascii,
+                        imeAction = ImeAction.Done,
+                    ),
+                    singleLine = true,
+                    isError = invalid,
+                    supportingText = if (invalid) {
+                        { Text(stringResource(R.string.background_color_invalid)) }
+                    } else null,
+                )
+                ColorWheel(
+                    hue = hsv[0],
+                    saturation = hsv[1],
+                    selectedColor = Color(shownColor),
+                    modifier = Modifier.size(228.dp).align(Alignment.CenterHorizontally),
+                    onChange = { hue, saturation -> updateColor(floatArrayOf(hue, saturation, hsv[2])) },
+                )
+                Column {
+                    Text(
+                        stringResource(R.string.theme_color_brightness, (hsv[2] * 100).roundToInt()),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = hsv[2],
+                        onValueChange = { brightness -> updateColor(floatArrayOf(hsv[0], hsv[1], brightness)) },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = parsedColor != null, onClick = { parsedColor?.let(onConfirm) }) {
+                Text(stringResource(R.string.confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Modifier.showKeyboardOnTextTap(): Modifier {
+    val view = LocalView.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val imeVisible = WindowInsets.isImeVisible
+    var focused by remember { mutableStateOf(false) }
+    var taps by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(taps, focused) {
+        if (taps > 0 && focused) keyboard?.show()
+    }
+    LaunchedEffect(taps, focused, imeVisible) {
+        if (taps > 0 && focused && imeVisible) {
+            // Some input methods wait for a click on the editor to switch from physical to virtual mode.
+            @Suppress("DEPRECATION")
+            view.context.getSystemService(InputMethodManager::class.java)?.viewClicked(view)
+        }
+    }
+
+    return onFocusChanged { focused = it.isFocused }.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (waitForUpOrCancellation(PointerEventPass.Initial) != null) taps++
+        }
+    }
+}
+
+@Composable
+private fun ColorWheel(
+    hue: Float,
+    saturation: Float,
+    selectedColor: Color,
+    onChange: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(R.string.theme_color_wheel)
+    val update by rememberUpdatedState(onChange)
+    Canvas(
+        modifier.semantics { contentDescription = label }.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = (minOf(size.width, size.height) / 2f - wheelThumbRadius.toPx()).coerceAtLeast(1f)
+
+                fun select(position: Offset) {
+                    val difference = position - center
+                    val angle = (atan2(difference.y, difference.x) * 180f / PI.toFloat() + 360f) % 360f
+                    update(angle, (difference.getDistance() / radius).coerceIn(0f, 1f))
+                }
+
+                select(down.position)
+                down.consume()
+                drag(down.id) { change ->
+                    select(change.position)
+                    change.consume()
+                }
+            }
+        },
+    ) {
+        val thumb = wheelThumbRadius.toPx()
+        val radius = (size.minDimension / 2f - thumb).coerceAtLeast(1f)
+        drawCircle(Brush.sweepGradient(wheelColors, center), center = center, radius = radius)
+        drawCircle(Brush.radialGradient(saturationColors, center, radius), center = center, radius = radius)
+
+        val radians = hue * PI.toFloat() / 180f
+        val position = center + Offset(cos(radians), sin(radians)) * (radius * saturation)
+        drawCircle(Color.Black, radius = thumb, center = position)
+        drawCircle(selectedColor, radius = thumb - 1.dp.toPx(), center = position)
+        drawCircle(Color.White, radius = thumb - 2.dp.toPx(), center = position, style = Stroke(1.5.dp.toPx()))
+    }
+}
+
+private fun colorHsv(color: Int): FloatArray = FloatArray(3).also { AndroidColor.colorToHSV(color, it) }

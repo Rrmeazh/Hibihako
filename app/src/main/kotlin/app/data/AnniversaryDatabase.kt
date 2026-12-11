@@ -58,6 +58,27 @@ internal data class StoredAnniversary(
 
 @Dao
 internal interface AnniversaryDao {
+    @Query("SELECT * FROM tags ORDER BY id")
+    suspend fun getTags(): List<TagEntity>
+
+    @Query("SELECT * FROM anniversaries ORDER BY id")
+    suspend fun getAnniversaries(): List<AnniversaryEntity>
+
+    @Query("SELECT backgroundPhoto FROM anniversaries WHERE backgroundPhoto IS NOT NULL")
+    suspend fun getBackgroundPhotos(): List<ByteArray>
+
+    @Insert
+    suspend fun insertTags(tags: List<TagEntity>)
+
+    @Insert
+    suspend fun insertAnniversaries(anniversaries: List<AnniversaryEntity>)
+
+    @Query("DELETE FROM anniversaries")
+    suspend fun clearAnniversaries()
+
+    @Query("DELETE FROM tags")
+    suspend fun clearTags()
+
     @Query(
         """
         SELECT anniversaries.id, anniversaries.name, anniversaries.epochDay, tags.name AS tag,
@@ -106,9 +127,15 @@ internal abstract class AnniversaryDatabase : RoomDatabase() {
     abstract fun anniversaries(): AnniversaryDao
 
     companion object {
-        fun open(context: Context): AnniversaryDatabase =
-            Room.databaseBuilder(context.applicationContext, AnniversaryDatabase::class.java, "anniversaries.db")
+        @Volatile private var instance: AnniversaryDatabase? = null
+
+        fun open(context: Context): AnniversaryDatabase = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(
+                context.applicationContext, AnniversaryDatabase::class.java, "anniversaries.db",
+            )
                 .build()
+                .also { instance = it }
+        }
     }
 }
 
@@ -117,6 +144,19 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
 
     val records: Flow<List<StoredAnniversary>> = dao.observeAll()
     val tags: Flow<List<TagEntity>> = dao.observeTags()
+
+    suspend fun snapshot(): AnniversarySnapshot = database.withTransaction {
+        AnniversarySnapshot(dao.getTags(), dao.getAnniversaries())
+    }
+
+    suspend fun replaceAll(snapshot: AnniversarySnapshot): List<ByteArray> = database.withTransaction {
+        val previousPhotos = dao.getBackgroundPhotos()
+        dao.clearAnniversaries()
+        dao.clearTags()
+        dao.insertTags(snapshot.tags)
+        dao.insertAnniversaries(snapshot.anniversaries)
+        previousPhotos
+    }
 
     suspend fun saveTag(id: Long?, name: String) {
         if (id == null) {
@@ -166,3 +206,8 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
         previousPhoto
     }
 }
+
+internal data class AnniversarySnapshot(
+    val tags: List<TagEntity>,
+    val anniversaries: List<AnniversaryEntity>,
+)

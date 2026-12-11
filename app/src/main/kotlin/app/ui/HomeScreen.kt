@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.hibihako.app.R
+import io.hibihako.app.data.Appearance
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -77,7 +78,7 @@ internal val anniversaryDateFormatter =
 private const val untaggedFilterId = 0L
 
 @Composable
-internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
+internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appearance) {
     val context = LocalContext.current
     val today = LocalDate.now()
     val records by viewModel.records.collectAsStateWithLifecycle()
@@ -85,6 +86,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
     val editStatus by viewModel.editStatus.collectAsStateWithLifecycle()
     val backgroundStatus by viewModel.backgroundStatus.collectAsStateWithLifecycle()
     val exportResolution by viewModel.exportResolution.collectAsStateWithLifecycle()
+    val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val searchListState = rememberLazyListState()
     val tagNames = remember(tags) { tags.map { it.name } }
@@ -95,8 +97,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
     var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var sharing by rememberSaveable { mutableStateOf(false) }
-    var showingSettings by rememberSaveable { mutableStateOf(false) }
-    var managingTags by rememberSaveable { mutableStateOf(false) }
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var showingSearch by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val currentId = detailId
@@ -110,10 +111,11 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
         photo.takeIf { currentRecord?.hasBackgroundPhoto == true },
     )
 
-    BackHandler(enabled = !editing && (showingSettings || showingSearch || currentId != null)) {
+    BackHandler(enabled = !editing && (settingsPage != null || showingSearch || currentId != null)) {
         when {
-            managingTags -> managingTags = false
-            showingSettings -> showingSettings = false
+            settingsPage == SettingsPage.Main && backupStatus == BackupStatus.Restoring -> Unit
+            settingsPage == SettingsPage.Main -> settingsPage = null
+            settingsPage != null -> settingsPage = SettingsPage.Main
             sharing -> sharing = false
             detailId != null -> detailId = null
             showingSearch -> showingSearch = false
@@ -125,6 +127,15 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
             Toast.makeText(context, R.string.background_failed, Toast.LENGTH_SHORT).show()
             viewModel.clearBackgroundError()
         }
+    }
+    LaunchedEffect(backupStatus) {
+        val message = backupStatus as? BackupStatus.Message ?: return@LaunchedEffect
+        if (message.restored) {
+            selectedTagId = null
+            listState.requestScrollToItem(0)
+        }
+        Toast.makeText(context, message.text, Toast.LENGTH_SHORT).show()
+        viewModel.clearBackupMessage()
     }
     LaunchedEffect(editStatus) {
         if (editStatus == EditStatus.Saved || editStatus == EditStatus.Deleted) {
@@ -144,7 +155,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
             sharing = false
         }
     }
-    if (managingTags) {
+    if (settingsPage == SettingsPage.Tags) {
         val tagEditStatus by viewModel.tagEditStatus.collectAsStateWithLifecycle()
         TagManagementScreen(
             tags = tags,
@@ -153,14 +164,34 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
             onSave = viewModel::saveTag,
             onDelete = viewModel::deleteTag,
             onClearStatus = viewModel::clearTagEditStatus,
-            onBack = { managingTags = false },
+            onBack = { settingsPage = SettingsPage.Main },
         )
-    } else if (showingSettings) {
+    } else if (settingsPage == SettingsPage.About) {
+        AboutScreen(onBack = { settingsPage = SettingsPage.Main })
+    } else if (settingsPage == SettingsPage.Main) {
         SettingsScreen(
             exportResolution = exportResolution,
             onResolutionChange = viewModel::setExportResolution,
-            onManageTags = { managingTags = true },
-            onBack = { showingSettings = false },
+            onOpen = { settingsPage = it },
+            onBack = { settingsPage = null },
+            navigationEnabled = backupStatus != BackupStatus.Restoring,
+            themeSettings = {
+                ThemeSettings(
+                    appearance = appearance,
+                    onModeChange = viewModel::setThemeMode,
+                    onColorChange = viewModel::setCustomThemeColor,
+                    onWallpaperColor = viewModel::useWallpaperColor,
+                )
+            },
+            backupSettings = {
+                BackupSettings(
+                    status = backupStatus,
+                    onExport = viewModel::exportBackup,
+                    onRead = viewModel::readBackup,
+                    onRestore = viewModel::confirmRestore,
+                    onCancelRestore = viewModel::cancelRestore,
+                )
+            },
         )
     } else if (currentId == null && showingSearch) {
         AnniversarySearchScreen(
@@ -187,7 +218,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel) {
                 else tags.firstOrNull { it.name == name }?.id
             },
             onOpen = { detailId = it },
-            onSettings = { showingSettings = true },
+            onSettings = { settingsPage = SettingsPage.Main },
             onSearch = {
                 searchQuery = ""
                 showingSearch = true
