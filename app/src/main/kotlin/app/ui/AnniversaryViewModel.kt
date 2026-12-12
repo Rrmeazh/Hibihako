@@ -67,7 +67,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
             stored.map { row ->
                 AnniversaryCardData(
                     row.id, row.name, LocalDate.ofEpochDay(row.epochDay), row.tag,
-                    row.backgroundColor, row.hasBackgroundPhoto,
+                    row.backgroundColor, row.hasBackgroundPhoto, row.note,
                 )
             }
         }
@@ -239,6 +239,16 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         if (mutableBackgroundStatus.value == BackgroundStatus.Failed) {
             mutableBackgroundStatus.value = BackgroundStatus.Idle
         }
+    }
+
+    suspend fun saveNote(id: Long, note: String): Boolean = try {
+        dataMutex.withLock { repository.setNote(id, note) }
+        true
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Log.e("Hibihako", "Could not save anniversary note", error)
+        false
     }
 
     private fun changeBackground(change: suspend () -> Unit) {

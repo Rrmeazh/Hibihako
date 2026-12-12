@@ -14,7 +14,9 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
@@ -44,6 +46,7 @@ internal data class AnniversaryEntity(
     val tagId: Long?,
     val backgroundColor: Int? = null,
     val backgroundPhoto: ByteArray? = null,
+    @ColumnInfo(defaultValue = "''") val note: String = "",
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
 )
 
@@ -54,6 +57,7 @@ internal data class StoredAnniversary(
     val tag: String?,
     val backgroundColor: Int?,
     val hasBackgroundPhoto: Boolean,
+    val note: String,
 )
 
 @Dao
@@ -82,7 +86,8 @@ internal interface AnniversaryDao {
     @Query(
         """
         SELECT anniversaries.id, anniversaries.name, anniversaries.epochDay, tags.name AS tag,
-            anniversaries.backgroundColor, (anniversaries.backgroundPhoto IS NOT NULL) AS hasBackgroundPhoto
+            anniversaries.backgroundColor, (anniversaries.backgroundPhoto IS NOT NULL) AS hasBackgroundPhoto,
+            anniversaries.note
         FROM anniversaries LEFT JOIN tags ON tags.id = anniversaries.tagId
         """,
     )
@@ -99,6 +104,9 @@ internal interface AnniversaryDao {
 
     @Query("UPDATE anniversaries SET backgroundColor = :color, backgroundPhoto = :photo WHERE id = :id")
     suspend fun setBackground(id: Long, color: Int?, photo: ByteArray?): Int
+
+    @Query("UPDATE anniversaries SET note = :note WHERE id = :id")
+    suspend fun setNote(id: Long, note: String): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTag(tag: TagEntity): Long
@@ -122,17 +130,23 @@ internal interface AnniversaryDao {
     suspend fun deleteAnniversary(id: Long)
 }
 
-@Database(entities = [AnniversaryEntity::class, TagEntity::class], version = 1)
+@Database(entities = [AnniversaryEntity::class, TagEntity::class], version = 2)
 internal abstract class AnniversaryDatabase : RoomDatabase() {
     abstract fun anniversaries(): AnniversaryDao
 
     companion object {
         @Volatile private var instance: AnniversaryDatabase? = null
+        private val addAnniversaryNote = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE anniversaries ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+            }
+        }
 
         fun open(context: Context): AnniversaryDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, AnniversaryDatabase::class.java, "anniversaries.db",
             )
+                .addMigrations(addAnniversaryNote)
                 .build()
                 .also { instance = it }
         }
@@ -181,6 +195,10 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
         val previousPhoto = dao.getBackgroundPhoto(id)
         check(dao.setBackground(id, color, photo) == 1) { "Anniversary $id no longer exists" }
         previousPhoto
+    }
+
+    suspend fun setNote(id: Long, note: String) {
+        check(dao.setNote(id, note) == 1) { "Anniversary $id no longer exists" }
     }
 
     suspend fun save(id: Long?, name: String, date: LocalDate, tag: String?) {

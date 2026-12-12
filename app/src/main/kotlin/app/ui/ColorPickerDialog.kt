@@ -2,6 +2,7 @@ package io.hibihako.app.ui
 
 import android.graphics.Color as AndroidColor
 import android.view.inputmethod.InputMethodManager
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -68,7 +70,13 @@ private val saturationColors = listOf(Color.White, Color.White.copy(alpha = 0f))
 private val wheelThumbRadius = 9.dp
 
 @Composable
-internal fun ThemeColorPicker(initialColor: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
+internal fun ColorPickerDialog(
+    @StringRes title: Int,
+    initialColor: Int,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    extraControls: @Composable () -> Unit = {},
+) {
     var hsv by rememberSaveable { mutableStateOf(colorHsv(initialColor)) }
     var hex by rememberSaveable { mutableStateOf(formatHexColor(initialColor)) }
     val parsedColor = parseHexColor(hex)
@@ -82,7 +90,7 @@ internal fun ThemeColorPicker(initialColor: Int, onConfirm: (Int) -> Unit, onDis
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.choose_theme_color)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -131,6 +139,7 @@ internal fun ThemeColorPicker(initialColor: Int, onConfirm: (Int) -> Unit, onDis
                         onValueChange = { brightness -> updateColor(floatArrayOf(hsv[0], hsv[1], brightness)) },
                     )
                 }
+                extraControls()
             }
         },
         confirmButton = {
@@ -218,3 +227,11 @@ private fun ColorWheel(
 }
 
 private fun colorHsv(color: Int): FloatArray = FloatArray(3).also { AndroidColor.colorToHSV(color, it) }
+
+internal fun formatHexColor(color: Int): String = String.format(Locale.ROOT, "#%06X", color and 0xFFFFFF)
+
+private fun parseHexColor(value: String): Int? {
+    val digits = value.trim().removePrefix("#")
+    if (digits.length != 6 || digits.any { it !in "0123456789abcdefABCDEF" }) return null
+    return 0xFF000000.toInt() or digits.toInt(16)
+}

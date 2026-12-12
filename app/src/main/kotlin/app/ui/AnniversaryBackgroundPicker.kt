@@ -1,22 +1,16 @@
 package io.hibihako.app.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,14 +27,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import io.hibihako.app.data.BackgroundImage
-import java.util.Locale
 
 internal data class AnniversaryBackground(val color: Int? = null, val photo: BackgroundImage? = null) {
     val isCustom: Boolean get() = color != null || photo != null
@@ -51,11 +43,6 @@ internal data class AnniversaryBackground(val color: Int? = null, val photo: Bac
         else -> default
     }
 }
-
-private val backgroundColors = listOf(
-    0xFFDBE9D9.toInt(), 0xFFF5E7DC.toInt(), 0xFFF0DCE5.toInt(),
-    0xFFDAE6F5.toInt(), 0xFF345448.toInt(), 0xFF303748.toInt(),
-)
 
 @Composable
 internal fun AnniversaryBackgroundPicker(
@@ -92,67 +79,18 @@ internal fun AnniversaryColorPicker(
     onColor: (Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var hex by rememberSaveable {
-        mutableStateOf(currentColor?.let(::formatHexColor).orEmpty())
-    }
-    val parsedColor = parseHexColor(hex)
-    val invalid = hex.isNotBlank() && parsedColor == null
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.solid_background)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                backgroundColors.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                        row.forEach { color ->
-                            val label = formatHexColor(color)
-                            Box(
-                                Modifier
-                                    .size(48.dp)
-                                    .background(Color(color), CircleShape)
-                                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                                    .semantics { contentDescription = label }
-                                    .clickable(role = Role.Button) { onColor(color) },
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = hex,
-                    onValueChange = { hex = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.background_color_hint)) },
-                    singleLine = true,
-                    isError = invalid,
-                    supportingText = if (invalid) {
-                        { Text(stringResource(R.string.background_color_invalid)) }
-                    } else null,
-                )
-                TextButton(onClick = { onColor(null) }) {
-                    Text(stringResource(R.string.default_background))
-                }
+    ColorPickerDialog(
+        title = R.string.solid_background,
+        initialColor = currentColor ?: MaterialTheme.colorScheme.surface.toArgb(),
+        onConfirm = onColor,
+        onDismiss = onDismiss,
+        extraControls = {
+            HorizontalDivider()
+            TextButton(onClick = { onColor(null) }) {
+                Text(stringResource(R.string.background_from_theme))
             }
-        },
-        confirmButton = {
-            TextButton(enabled = parsedColor != null, onClick = { parsedColor?.let(onColor) }) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
-}
-
-internal fun formatHexColor(color: Int): String = String.format(Locale.ROOT, "#%06X", color and 0xFFFFFF)
-
-internal fun parseHexColor(value: String): Int? {
-    val digits = value.trim().removePrefix("#")
-    if (digits.length != 6 || digits.any { it !in "0123456789abcdefABCDEF" }) return null
-    return 0xFF000000.toInt() or digits.toInt(16)
 }
 
 @Composable

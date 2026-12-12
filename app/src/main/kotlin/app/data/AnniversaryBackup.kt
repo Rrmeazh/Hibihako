@@ -50,6 +50,7 @@ internal class AnniversaryBackup(
         val output = context.contentResolver.openOutputStream(uri, "wt")
             ?: throw IOException("Could not open backup destination")
         JsonWriter(output.bufferedWriter()).use { writer ->
+            writer.setIndent("  ")
             writer.beginObject()
             writer.name("format").value(backupFormat)
             writer.name("version").value(backupVersion)
@@ -69,6 +70,7 @@ internal class AnniversaryBackup(
                 writer.name("name").value(record.name)
                 writer.name("date").value(LocalDate.ofEpochDay(record.epochDay).toString())
                 writer.name("tagId").value(record.tagId)
+                if (record.note.isNotEmpty()) writer.name("note").value(record.note)
                 writer.name("backgroundColor").value(record.backgroundColor)
                 writer.name("backgroundPhoto")
                 val photo = record.backgroundPhoto
@@ -196,6 +198,7 @@ internal class AnniversaryBackup(
         var name: String? = null
         var date: LocalDate? = null
         var tagId: Long? = null
+        var note = ""
         var color: Int? = null
         var photo: File? = null
         reader.fields {
@@ -204,6 +207,7 @@ internal class AnniversaryBackup(
                 "name" -> name = reader.readName()
                 "date" -> date = LocalDate.parse(reader.readText())
                 "tagId" -> tagId = reader.readOptional { reader.readId() }
+                "note" -> note = reader.readText()
                 "backgroundColor" -> color = reader.readOptional {
                     val value = reader.readInteger()
                     if (value !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) throw InvalidBackupException()
@@ -220,6 +224,7 @@ internal class AnniversaryBackup(
                 epochDay = date?.toEpochDay() ?: throw InvalidBackupException(),
                 tagId = tagId,
                 backgroundColor = color,
+                note = note,
                 id = id ?: throw InvalidBackupException(),
             ),
             photo,

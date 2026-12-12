@@ -181,7 +181,8 @@ internal fun ThemeSettings(
         )
     }
     if (editingColor) {
-        ThemeColorPicker(
+        ColorPickerDialog(
+            title = R.string.choose_theme_color,
             initialColor = appearance.customColor,
             onConfirm = {
                 onColorChange(it)

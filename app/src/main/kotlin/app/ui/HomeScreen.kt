@@ -68,6 +68,7 @@ internal data class AnniversaryCardData(
     val tag: String?,
     val backgroundColor: Int? = null,
     val hasBackgroundPhoto: Boolean = false,
+    val note: String = "",
 ) {
     fun daysFrom(today: LocalDate): Long = ChronoUnit.DAYS.between(today, date)
 }
@@ -234,17 +235,20 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             onBack = { sharing = false },
         )
     } else {
-        AnniversaryDetailScreen(
-            record = currentRecord,
-            today = today,
-            background = background,
-            backgroundSaving = backgroundStatus == BackgroundStatus.Saving,
-            onBack = { detailId = null },
-            onEdit = { editing = true },
-            onBackgroundColor = { viewModel.setBackgroundColor(currentId, it) },
-            onBackgroundPhoto = { viewModel.setBackgroundPhoto(currentId, it) },
-            onShare = { sharing = true },
-        )
+        key(currentId) {
+            AnniversaryDetailScreen(
+                record = currentRecord,
+                today = today,
+                background = background,
+                backgroundSaving = backgroundStatus == BackgroundStatus.Saving,
+                onBack = { detailId = null },
+                onEdit = { editing = true },
+                onBackgroundColor = { viewModel.setBackgroundColor(currentId, it) },
+                onBackgroundPhoto = { viewModel.setBackgroundPhoto(currentId, it) },
+                onSaveNote = { viewModel.saveNote(currentId, it) },
+                onShare = { sharing = true },
+            )
+        }
     }
     if (editing && (currentId == null || currentRecord != null)) {
         AnniversaryEditorDialog(
