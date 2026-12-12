@@ -1,5 +1,9 @@
 package io.hibihako.app.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -51,6 +55,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.hibihako.app.R
 import io.hibihako.app.data.Appearance
@@ -79,9 +85,30 @@ internal val anniversaryDateFormatter =
 private const val untaggedFilterId = 0L
 
 @Composable
+private fun rememberCalendarDate(): LocalDate {
+    val context = LocalContext.current
+    var date by remember { mutableStateOf(LocalDate.now()) }
+    LifecycleStartEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                date = LocalDate.now()
+            }
+        }
+        val filter = IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        date = LocalDate.now()
+        onStopOrDispose { context.unregisterReceiver(receiver) }
+    }
+    return date
+}
+
+@Composable
 internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appearance) {
     val context = LocalContext.current
-    val today = LocalDate.now()
+    val today = rememberCalendarDate()
     val records by viewModel.records.collectAsStateWithLifecycle()
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val editStatus by viewModel.editStatus.collectAsStateWithLifecycle()
@@ -107,10 +134,12 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
         currentId?.let(viewModel::backgroundPhoto) ?: flowOf(null)
     }
     val photo = key(currentId) { photoFlow.collectAsStateWithLifecycle(initialValue = null).value }
+        .takeIf { currentRecord?.hasBackgroundPhoto == true }
     val background = AnniversaryBackground(
         currentRecord?.backgroundColor,
-        photo.takeIf { currentRecord?.hasBackgroundPhoto == true },
+        photo?.getOrNull(),
     )
+    val backgroundPhotoFailed = photo?.isFailure == true
 
     BackHandler(enabled = !editing && (settingsPage != null || showingSearch || currentId != null)) {
         when {
@@ -231,6 +260,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             record = currentRecord,
             today = today,
             background = background,
+            backgroundPhotoFailed = backgroundPhotoFailed,
             defaultResolution = exportResolution,
             onBack = { sharing = false },
         )
@@ -240,6 +270,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                 record = currentRecord,
                 today = today,
                 background = background,
+                backgroundPhotoFailed = backgroundPhotoFailed,
                 backgroundSaving = backgroundStatus == BackgroundStatus.Saving,
                 onBack = { detailId = null },
                 onEdit = { editing = true },
@@ -333,13 +364,7 @@ internal fun AnniversaryCards(
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ordered = remember(records, today) {
-        records.sortedWith(
-            compareBy<AnniversaryCardData> { abs(it.daysFrom(today)) }
-                .thenBy { it.date }
-                .thenBy { it.id },
-        )
-    }
+    val ordered = remember(records, today) { sortAnniversaryCards(records, today) }
     LazyColumn(
         state = listState,
         modifier = modifier,
@@ -351,6 +376,13 @@ internal fun AnniversaryCards(
         }
     }
 }
+
+private data class AnniversarySortEntry(val record: AnniversaryCardData, val distance: Long)
+
+internal fun sortAnniversaryCards(records: List<AnniversaryCardData>, today: LocalDate): List<AnniversaryCardData> =
+    records.map { AnniversarySortEntry(it, abs(it.daysFrom(today))) }
+        .sortedWith(compareBy<AnniversarySortEntry> { it.distance }.thenBy { it.record.date }.thenBy { it.record.id })
+        .map { it.record }
 
 @Composable
 private fun TagSelector(

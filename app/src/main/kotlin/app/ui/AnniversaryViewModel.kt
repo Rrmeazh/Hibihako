@@ -21,6 +21,7 @@ import io.hibihako.app.data.InvalidBackupException
 import io.hibihako.app.data.PreparedBackup
 import io.hibihako.app.data.ThemeMode
 import io.hibihako.app.data.defaultExportResolution
+import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -177,16 +178,17 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         }
     }
 
-    fun backgroundPhoto(id: Long): Flow<BackgroundImage?> = repository.backgroundPhoto(id)
+    fun backgroundPhoto(id: Long): Flow<Result<BackgroundImage>?> = repository.backgroundPhoto(id)
         .distinctUntilChanged { previous, next -> previous.contentEquals(next) }
         .map { reference ->
+            if (reference == null) return@map null
             try {
-                reference?.let { photos.load(it) }
+                Result.success(photos.load(reference) ?: throw IOException("Invalid saved background"))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 Log.e("Hibihako", "Could not load saved background", error)
-                null
+                Result.failure(error)
             }
         }
 

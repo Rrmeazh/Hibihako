@@ -81,6 +81,7 @@ internal fun AnniversaryShareScreen(
     record: AnniversaryCardData,
     today: LocalDate,
     background: AnniversaryBackground,
+    backgroundPhotoFailed: Boolean,
     defaultResolution: Int,
     onBack: () -> Unit,
 ) {
@@ -143,7 +144,12 @@ internal fun AnniversaryShareScreen(
     val loadingPhoto = if (overrideBackground) {
         customUri != null && matchingPhoto == null
     } else {
-        record.hasBackgroundPhoto && background.photo == null
+        record.hasBackgroundPhoto && background.photo == null && !backgroundPhotoFailed
+    }
+    val photoFailed = if (overrideBackground) {
+        matchingPhoto != null && matchingPhoto.image == null
+    } else {
+        backgroundPhotoFailed
     }
 
     val distance = record.daysFrom(today)
@@ -302,6 +308,9 @@ internal fun AnniversaryShareScreen(
                 color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium,
             )
+            if (photoFailed) {
+                Text(stringResource(R.string.background_unavailable), color = colors.onSurfaceVariant)
+            }
             Column(
                 modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

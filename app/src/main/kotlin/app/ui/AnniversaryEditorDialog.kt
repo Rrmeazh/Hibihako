@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -27,6 +28,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,6 +40,7 @@ import io.hibihako.app.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.format.DateTimeParseException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,7 +63,7 @@ internal fun AnniversaryEditorDialog(
     val date = LocalDate.ofEpochDay(epochDay)
     val untagged = stringResource(R.string.untagged)
     val all = stringResource(R.string.all_tags)
-    val tagName = tag.trim()
+    val tagName = tag.takeIf { it == record?.tag || it in tags } ?: tag.trim()
     val invalidTag = tagName == all
     val editable = editStatus == EditStatus.Idle || editStatus == EditStatus.Failed
     val focusManager = LocalFocusManager.current
@@ -200,7 +203,17 @@ internal fun AnniversaryEditorDialog(
         },
     )
 
-    if (choosingDate) {
+    val selectDate: (LocalDate) -> Unit = {
+        epochDay = it.toEpochDay()
+        choosingDate = false
+    }
+    if (choosingDate && date.year !in DatePickerDefaults.YearRange) {
+        AnniversaryDateInputDialog(
+            date = date,
+            onSelect = selectDate,
+            onDismiss = { choosingDate = false },
+        )
+    } else if (choosingDate) {
         val picker = rememberDatePickerState(
             initialSelectedDateMillis = date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
         )
@@ -212,8 +225,7 @@ internal fun AnniversaryEditorDialog(
                     enabled = selected != null,
                     onClick = {
                         selected?.let {
-                            epochDay = Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toEpochDay()
-                            choosingDate = false
+                            selectDate(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate())
                         }
                     },
                 ) {
@@ -229,4 +241,41 @@ internal fun AnniversaryEditorDialog(
             DatePicker(state = picker)
         }
     }
+}
+
+@Composable
+private fun AnniversaryDateInputDialog(
+    date: LocalDate,
+    onSelect: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var input by rememberSaveable { mutableStateOf(date.toString()) }
+    val parsedDate = remember(input) {
+        try {
+            LocalDate.parse(input.trim())
+        } catch (_: DateTimeParseException) {
+            null
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.edit_anniversary_date)) },
+        text = {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                label = { Text(stringResource(R.string.anniversary_date_iso)) },
+                isError = parsedDate == null,
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = parsedDate != null, onClick = { parsedDate?.let(onSelect) }) {
+                Text(stringResource(R.string.confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }

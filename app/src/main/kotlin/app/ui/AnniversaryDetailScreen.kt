@@ -90,6 +90,7 @@ internal fun AnniversaryDetailScreen(
     record: AnniversaryCardData?,
     today: LocalDate,
     background: AnniversaryBackground,
+    backgroundPhotoFailed: Boolean,
     backgroundSaving: Boolean,
     onBack: () -> Unit,
     onEdit: () -> Unit,
@@ -207,6 +208,9 @@ internal fun AnniversaryDetailScreen(
                     } else {
                         AnniversaryDetailFront(record, today, background, foreground)
                     }
+                }
+                if (backgroundPhotoFailed && !showingNoteFace) {
+                    Text(stringResource(R.string.background_unavailable), color = colors.onSurfaceVariant)
                 }
                 val buttonPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                 Row(

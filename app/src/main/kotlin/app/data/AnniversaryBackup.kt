@@ -1,7 +1,6 @@
 package io.hibihako.app.data
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.JsonReader
 import android.util.JsonToken
@@ -11,6 +10,8 @@ import io.hibihako.app.R
 import java.io.EOFException
 import java.io.File
 import java.io.IOException
+import java.io.InputStreamReader
+import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.time.DateTimeException
 import java.time.LocalDate
@@ -106,12 +107,13 @@ internal class AnniversaryBackup(
                 directory = staging
                 val source = context.contentResolver.openInputStream(uri)
                     ?: throw IOException("Could not open backup")
-                JsonReader(source.bufferedReader()).use { readBackup(it, staging) }
+                val reader = InputStreamReader(source, Charsets.UTF_8.newDecoder()).buffered()
+                JsonReader(reader).use { readBackup(it, staging) }
             }
         } catch (error: Throwable) {
             withContext(NonCancellable + Dispatchers.IO) { directory?.deleteRecursively() }
             throw when (error) {
-                is EOFException, is MalformedJsonException, is IllegalStateException,
+                is EOFException, is CharacterCodingException, is MalformedJsonException, is IllegalStateException,
                 is NumberFormatException, is DateTimeException -> InvalidBackupException(error as Exception)
                 else -> error
             }
@@ -249,13 +251,11 @@ internal class AnniversaryBackup(
             }
             reader.endArray()
         }
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(photo.path, options)
-        if (options.outWidth <= 0 || options.outHeight <= 0) throw InvalidBackupException()
-        options.inJustDecodeBounds = false
-        options.inSampleSize = Integer.highestOneBit((maxOf(options.outWidth, options.outHeight) / 512).coerceAtLeast(1))
-        val preview = BitmapFactory.decodeFile(photo.path, options) ?: throw InvalidBackupException()
-        preview.recycle()
+        try {
+            BackgroundPhoto.load(context, Uri.fromFile(photo)).bitmap.recycle()
+        } catch (error: IOException) {
+            throw InvalidBackupException(error)
+        }
         return photo
     }
 }

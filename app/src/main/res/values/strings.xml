@@ -63,11 +63,13 @@
     <string name="add_anniversary">新增纪念日</string>
     <string name="back">返回</string>
     <string name="edit_anniversary">编辑纪念日</string>
+    <string name="edit_anniversary_date">修改日期</string>
     <string name="delete">删除</string>
     <string name="delete_anniversary">删除纪念日</string>
     <string name="confirm_delete_anniversary">确定删除「%1$s」吗？</string>
     <string name="delete_failed">删除失败，请重试</string>
     <string name="anniversary_name">事件名称</string>
+    <string name="anniversary_date_iso">日期（年-月-日）</string>
     <string name="anniversary_tag">标签</string>
     <string name="reserved_tag">「全部」是内置筛选项</string>
     <string name="save">保存</string>
@@ -92,6 +94,7 @@
     <string name="background_from_theme">从应用主题取色</string>
     <string name="background_color_invalid">请输入六位十六进制颜色值</string>
     <string name="background_failed">无法设置这张背景，请重试</string>
+    <string name="background_unavailable">无法读取背景图片，已使用默认背景</string>
     <string name="share_image">分享图片</string>
     <string name="share_preview">分享图片预览</string>
     <string name="show_tag">展示标签</string>
