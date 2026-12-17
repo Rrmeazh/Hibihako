@@ -17,6 +17,8 @@ import io.hibihako.app.data.BackgroundImage
 import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.BackgroundPhotoStore
 import io.hibihako.app.data.DuplicateTagNameException
+import io.hibihako.app.data.HistoryOnThisDay
+import io.hibihako.app.data.HistorySource
 import io.hibihako.app.data.InvalidBackupException
 import io.hibihako.app.data.PreparedBackup
 import io.hibihako.app.data.ThemeMode
@@ -56,6 +58,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     private val repository = AnniversaryRepository(AnniversaryDatabase.open(application))
     private val photos = BackgroundPhotoStore(application)
     private val preferences = AppPreferences(application)
+    private val history = HistoryOnThisDay(application)
     private val backup = AnniversaryBackup(application, repository, photos)
 
     private companion object {
@@ -79,6 +82,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), defaultExportResolution)
     val appearance = preferences.appearance
         .stateIn(viewModelScope, SharingStarted.Eagerly, Appearance())
+    val historySource = preferences.historySource.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val mutableEditStatus = MutableStateFlow(EditStatus.Idle)
     val editStatus = mutableEditStatus.asStateFlow()
@@ -193,6 +197,10 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         }
 
     fun setExportResolution(value: Int) = savePreference { preferences.setExportResolution(value) }
+
+    fun setHistorySource(source: HistorySource) = savePreference { preferences.setHistorySource(source) }
+
+    suspend fun historyOn(source: HistorySource, date: LocalDate) = history.load(source, date)
 
     fun setThemeMode(mode: ThemeMode) = savePreference { preferences.setThemeMode(mode) }
 

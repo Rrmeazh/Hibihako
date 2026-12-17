@@ -34,6 +34,7 @@ internal class AppPreferences(context: Context) {
     private val themeModeKey = stringPreferencesKey("theme_mode")
     private val themeColorKey = stringPreferencesKey("theme_color")
     private val customThemeColorKey = intPreferencesKey("custom_theme_color")
+    private val historySourceKey = stringPreferencesKey("history_source")
 
     private val preferences = store.data
         .catch { error ->
@@ -41,6 +42,9 @@ internal class AppPreferences(context: Context) {
         }
 
     val exportResolution = preferences.map { it[exportResolutionKey] ?: defaultExportResolution }
+    val historySource = preferences.map { values ->
+        HistorySource.entries.firstOrNull { it.storageKey == values[historySourceKey] } ?: HistorySource.Baidu
+    }
     val appearance = preferences.map { values ->
         Appearance(
             mode = ThemeMode.entries.firstOrNull { it.name == values[themeModeKey] } ?: ThemeMode.System,
@@ -56,6 +60,10 @@ internal class AppPreferences(context: Context) {
     suspend fun setExportResolution(value: Int) {
         require(value in exportResolutions)
         store.edit { it[exportResolutionKey] = value }
+    }
+
+    suspend fun setHistorySource(source: HistorySource) {
+        store.edit { it[historySourceKey] = source.storageKey }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {

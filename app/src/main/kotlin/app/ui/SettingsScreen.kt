@@ -27,6 +27,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -50,7 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -59,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.hibihako.app.R
 import io.hibihako.app.data.Appearance
+import io.hibihako.app.data.HistorySource
 import io.hibihako.app.data.ThemeColorSource
 import io.hibihako.app.data.ThemeMode
 import io.hibihako.app.data.compareReleaseVersions
@@ -74,6 +81,8 @@ internal enum class SettingsPage { Main, Tags, About }
 internal fun SettingsScreen(
     exportResolution: Int,
     onResolutionChange: (Int) -> Unit,
+    historySource: HistorySource?,
+    onHistorySourceChange: (HistorySource) -> Unit,
     onOpen: (SettingsPage) -> Unit,
     onBack: () -> Unit,
     navigationEnabled: Boolean,
@@ -81,20 +90,38 @@ internal fun SettingsScreen(
     backupSettings: @Composable () -> Unit,
 ) {
     var choosingResolution by rememberSaveable { mutableStateOf(false) }
+    var choosingHistorySource by rememberSaveable { mutableStateOf(false) }
     SettingsLayout(R.string.settings, onBack, backEnabled = navigationEnabled) {
         themeSettings()
-        SettingsLink(R.string.tag_management, enabled = navigationEnabled) { onOpen(SettingsPage.Tags) }
+        SettingsLink(
+            R.string.tag_management,
+            enabled = navigationEnabled,
+            leadingIcon = painterResource(R.drawable.ic_settings_tag),
+        ) { onOpen(SettingsPage.Tags) }
         SettingRow(
             label = stringResource(R.string.default_export_resolution),
             onClick = { choosingResolution = true },
+            leadingIcon = painterResource(R.drawable.ic_settings_resolution),
         ) {
             Text(
                 stringResource(R.string.export_resolution_value, exportResolution),
                 color = MaterialTheme.colorScheme.primary,
             )
         }
+        SettingRow(
+            label = stringResource(R.string.history_source_setting),
+            enabled = historySource != null && navigationEnabled,
+            onClick = { choosingHistorySource = true },
+            leadingIcon = rememberVectorPainter(Icons.Outlined.DateRange),
+        ) {
+            historySource?.let { Text(stringResource(it.label), color = MaterialTheme.colorScheme.primary) }
+        }
         backupSettings()
-        SettingsLink(R.string.about, enabled = navigationEnabled) { onOpen(SettingsPage.About) }
+        SettingsLink(
+            R.string.about,
+            enabled = navigationEnabled,
+            leadingIcon = rememberVectorPainter(Icons.Outlined.Info),
+        ) { onOpen(SettingsPage.About) }
     }
 
     if (choosingResolution) {
@@ -108,6 +135,19 @@ internal fun SettingsScreen(
                 choosingResolution = false
             },
             onDismiss = { choosingResolution = false },
+        )
+    }
+    if (choosingHistorySource && historySource != null) {
+        SettingsChoices(
+            title = R.string.history_source_setting,
+            options = HistorySource.entries,
+            selected = historySource,
+            label = { stringResource(it.label) },
+            onSelect = {
+                onHistorySourceChange(it)
+                choosingHistorySource = false
+            },
+            onDismiss = { choosingHistorySource = false },
         )
     }
 }
@@ -125,7 +165,12 @@ internal fun ThemeSettings(
     var editingColor by rememberSaveable { mutableStateOf(false) }
     val wallpaperAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorSource = if (wallpaperAvailable) appearance.colorSource else ThemeColorSource.Custom
-    SettingsSection(R.string.theme_settings, expanded, onToggle = { expanded = !expanded }) {
+    SettingsSection(
+        label = R.string.theme_settings,
+        leadingIcon = painterResource(R.drawable.ic_settings_palette),
+        expanded = expanded,
+        onToggle = { expanded = !expanded },
+    ) {
         SettingsItem(stringResource(R.string.dark_mode), onClick = { choosingMode = true }) {
             Text(stringResource(appearance.mode.label), color = MaterialTheme.colorScheme.primary)
         }
@@ -196,6 +241,7 @@ internal fun ThemeSettings(
 @Composable
 internal fun SettingsSection(
     @StringRes label: Int,
+    leadingIcon: Painter,
     expanded: Boolean,
     onToggle: () -> Unit,
     toggleEnabled: Boolean = true,
@@ -209,6 +255,7 @@ internal fun SettingsSection(
                 enabled = toggleEnabled,
                 onClick = onToggle,
                 modifier = Modifier.semantics { stateDescription = description },
+                leadingIcon = leadingIcon,
             ) {
                 Icon(
                     if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
@@ -263,6 +310,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
         SettingRow(
             label = stringResource(R.string.check_for_updates),
             enabled = !checking,
+            leadingIcon = rememberVectorPainter(Icons.Outlined.Refresh),
             onClick = {
                 checking = true
                 scope.launch {
@@ -283,7 +331,11 @@ internal fun AboutScreen(onBack: () -> Unit) {
                 Text(stringResource(R.string.checking_for_updates), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        SettingsLink(R.string.project_link, enabled = true) { openLink(hibihakoProjectUrl) }
+        SettingsLink(
+            R.string.project_link,
+            enabled = true,
+            leadingIcon = painterResource(R.drawable.ic_link),
+        ) { openLink(hibihakoProjectUrl) }
     }
 
     updateResult?.let { result ->
@@ -418,8 +470,8 @@ private fun <T> SettingsChoices(
 }
 
 @Composable
-private fun SettingsLink(@StringRes label: Int, enabled: Boolean, onClick: () -> Unit) {
-    SettingRow(stringResource(label), enabled = enabled, onClick = onClick) {
+private fun SettingsLink(@StringRes label: Int, enabled: Boolean, leadingIcon: Painter? = null, onClick: () -> Unit) {
+    SettingRow(stringResource(label), enabled = enabled, onClick = onClick, leadingIcon = leadingIcon) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
     }
 }
@@ -429,10 +481,11 @@ private fun SettingRow(
     label: String,
     enabled: Boolean = true,
     onClick: () -> Unit,
+    leadingIcon: Painter? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     SettingsCard {
-        SettingsItem(label, enabled = enabled, onClick = onClick, trailing = trailing)
+        SettingsItem(label, enabled = enabled, onClick = onClick, leadingIcon = leadingIcon, trailing = trailing)
     }
 }
 
@@ -454,6 +507,7 @@ internal fun SettingsItem(
     enabled: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    leadingIcon: Painter? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
@@ -463,6 +517,14 @@ internal fun SettingsItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (leadingIcon != null) {
+            Icon(
+                painter = leadingIcon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.38f),
+            )
+        }
         Text(
             label,
             modifier = Modifier.weight(1f),

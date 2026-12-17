@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
@@ -47,6 +48,7 @@ internal fun BackupSettings(
 
     SettingsSection(
         label = R.string.backup_and_restore,
+        leadingIcon = painterResource(R.drawable.ic_settings_archive),
         expanded = expanded || progress != null,
         onToggle = { expanded = !expanded },
         toggleEnabled = status == BackupStatus.Idle,
