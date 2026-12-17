@@ -7,19 +7,24 @@ import android.content.IntentFilter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -32,11 +37,11 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,14 +62,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -96,6 +103,7 @@ internal val anniversaryDateFormatter =
 
 private const val untaggedFilterId = 0L
 private val anniversaryCardSidePadding = 20.dp
+private val homeActionButtonSize = 56.dp
 
 internal enum class ToolboxPage(@StringRes val label: Int) {
     History(R.string.history_on_this_day),
@@ -161,6 +169,11 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     )
     val backgroundPhotoFailed = photo?.isFailure == true
 
+    fun closeSearch() {
+        showingSearch = false
+        searchQuery = ""
+    }
+
     BackHandler(enabled = !editing && (settingsPage != null || toolboxPage != null || showingSearch || currentId != null)) {
         when {
             settingsPage == SettingsPage.Main && backupStatus == BackupStatus.Restoring -> Unit
@@ -169,7 +182,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             sharing -> sharing = false
             detailId != null -> detailId = null
             toolboxPage != null -> toolboxPage = null
-            showingSearch -> showingSearch = false
+            showingSearch -> closeSearch()
         }
     }
 
@@ -255,36 +268,34 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
         )
     } else if (toolboxPage == ToolboxPage.DateCalculator) {
         DateCalculatorScreen(today = today, onBack = { toolboxPage = null })
-    } else if (currentId == null && showingSearch) {
-        AnniversarySearchScreen(
-            records = records.orEmpty(),
-            query = searchQuery,
-            today = today,
-            listState = searchListState,
-            onQueryChange = {
-                searchQuery = it
-                searchListState.requestScrollToItem(0)
-            },
-            onOpen = { detailId = it },
-            onBack = { showingSearch = false },
-        )
     } else if (currentId == null) {
         HomeScreen(
             records = records.orEmpty(),
             tags = tagNames,
             selectedTag = selectedTag,
             today = today,
-            listState = listState,
+            listState = if (showingSearch) searchListState else listState,
+            showingSearch = showingSearch,
+            searchQuery = searchQuery,
+            onSearchQueryChange = {
+                searchQuery = it
+                searchListState.requestScrollToItem(0)
+            },
             onSelectTag = { name ->
                 selectedTagId = if (name == untagged) untaggedFilterId
                 else tags.firstOrNull { it.name == name }?.id
+                if (showingSearch) searchListState.requestScrollToItem(0)
             },
             onOpen = { detailId = it },
             onOpenToolboxPage = { toolboxPage = it },
             onSettings = { settingsPage = SettingsPage.Main },
             onSearch = {
-                searchQuery = ""
-                showingSearch = true
+                if (showingSearch) {
+                    closeSearch()
+                } else {
+                    searchListState.requestScrollToItem(0)
+                    showingSearch = true
+                }
             },
             onAdd = { editing = true },
         )
@@ -339,71 +350,134 @@ internal fun HomeScreen(
     selectedTag: String?,
     today: LocalDate,
     listState: LazyListState,
+    showingSearch: Boolean,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     onSelectTag: (String?) -> Unit,
     onOpen: (Long) -> Unit,
     onOpenToolboxPage: (ToolboxPage) -> Unit,
+    onSearch: () -> Unit,
     onSettings: (() -> Unit)? = null,
-    onSearch: (() -> Unit)? = null,
     onAdd: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val untagged = stringResource(R.string.untagged)
+    val keyword = if (showingSearch) searchQuery.trim() else ""
     val tagCounts = remember(records) { records.groupingBy { it.tag }.eachCount() }
-    val filteredRecords = remember(records, selectedTag, untagged) {
-        records.filter { selectedTag == null || (it.tag ?: untagged) == selectedTag }
+    val filteredRecords = remember(records, selectedTag, untagged, keyword) {
+        filterAnniversaryCards(records, selectedTag, untagged, keyword)
     }
     Scaffold(
         containerColor = colors.background,
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
-                title = {
-                    TagSelector(tags, tagCounts, records.size, selectedTag, onSelectTag)
-                },
-                actions = {
-                    IconButton(onClick = { onSettings?.invoke() }, enabled = onSettings != null) {
-                        Icon(Icons.Default.Settings, stringResource(R.string.settings))
+            BoxWithConstraints {
+                val tagMaxWidth = minOf(maxWidth * 0.48f, 168.dp)
+                TopAppBar(
+                    expandedHeight = 56.dp,
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            AppIcon(Modifier.size(32.dp))
+                            Text(
+                                text = stringResource(R.string.home_title),
+                                fontWeight = FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    actions = {
+                        TagSelector(
+                            tags, tagCounts, records.size, selectedTag, onSelectTag,
+                            modifier = Modifier.widthIn(max = tagMaxWidth),
+                        )
+                    },
+                )
+            }
+        },
+        bottomBar = {
+            Surface(modifier = Modifier.imePadding(), color = colors.surfaceContainer) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+                        .height(homeActionButtonSize).padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HomeActionButton(R.string.add_anniversary, rememberVectorPainter(Icons.Default.Add), onAdd)
+                    HomeActionButton(R.string.search, rememberVectorPainter(Icons.Default.Search)) {
+                        if (showingSearch) {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                        }
+                        onSearch()
                     }
-                    IconButton(onClick = { onSearch?.invoke() }, enabled = onSearch != null) {
-                        Icon(Icons.Default.Search, stringResource(R.string.search))
-                    }
-                    IconButton(onClick = { onAdd?.invoke() }, enabled = onAdd != null) {
-                        Icon(Icons.Default.Add, stringResource(R.string.add_anniversary))
-                    }
-                },
-            )
+                    ToolboxButton(onOpenToolboxPage)
+                    HomeActionButton(R.string.settings, rememberVectorPainter(Icons.Default.Settings), onSettings)
+                }
+            }
         },
     ) { insets ->
-        Box(Modifier.fillMaxSize().padding(insets)) {
+        Column(Modifier.fillMaxSize().padding(insets)) {
+            AnimatedVisibility(visible = showingSearch) {
+                AnniversarySearchField(
+                    query = searchQuery,
+                    active = showingSearch,
+                    onQueryChange = onSearchQueryChange,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = anniversaryCardSidePadding, vertical = 8.dp),
+                )
+            }
+            val listModifier = Modifier.fillMaxWidth().weight(1f)
             if (filteredRecords.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.no_anniversaries), color = colors.onSurfaceVariant)
+                Box(listModifier, contentAlignment = Alignment.Center) {
+                    val message = if (keyword.isEmpty()) R.string.no_anniversaries else R.string.no_search_results
+                    Text(stringResource(message), color = colors.onSurfaceVariant)
                 }
             } else {
                 AnniversaryCards(
                     records = filteredRecords,
                     today = today,
                     listState = listState,
-                    onOpen = onOpen,
-                    modifier = Modifier.fillMaxSize(),
-                    bottomPadding = 96.dp,
+                    onOpen = { id ->
+                        focusManager.clearFocus()
+                        onOpen(id)
+                    },
+                    modifier = listModifier,
                 )
             }
-            ToolboxButton(
-                onOpenPage = onOpenToolboxPage,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = anniversaryCardSidePadding, bottom = 24.dp),
-            )
         }
     }
 }
 
+internal fun filterAnniversaryCards(
+    records: List<AnniversaryCardData>,
+    selectedTag: String?,
+    untagged: String,
+    keyword: String,
+): List<AnniversaryCardData> = records.filter { record ->
+    (selectedTag == null || (record.tag ?: untagged) == selectedTag) && record.name.contains(keyword, ignoreCase = true)
+}
+
 @Composable
-private fun ToolboxButton(onOpenPage: (ToolboxPage) -> Unit, modifier: Modifier = Modifier) {
+private fun HomeActionButton(@StringRes label: Int, icon: Painter, onClick: (() -> Unit)?) {
+    IconButton(
+        onClick = { onClick?.invoke() },
+        enabled = onClick != null,
+        modifier = Modifier.size(homeActionButtonSize),
+    ) {
+        Icon(icon, contentDescription = stringResource(label), modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun ToolboxButton(onOpenPage: (ToolboxPage) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Box(modifier) {
-        FloatingActionButton(onClick = { expanded = true }, shape = CircleShape) {
-            Icon(painterResource(R.drawable.ic_toolbox), contentDescription = stringResource(R.string.toolbox))
-        }
+    Box {
+        HomeActionButton(R.string.toolbox, painterResource(R.drawable.ic_toolbox)) { expanded = true }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
@@ -442,14 +516,13 @@ internal fun AnniversaryCards(
     listState: LazyListState,
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    bottomPadding: Dp = 24.dp,
 ) {
     val ordered = remember(records, today) { sortAnniversaryCards(records, today) }
     LazyColumn(
         state = listState,
         modifier = modifier,
         contentPadding = PaddingValues(
-            start = anniversaryCardSidePadding, end = anniversaryCardSidePadding, top = 12.dp, bottom = bottomPadding,
+            start = anniversaryCardSidePadding, end = anniversaryCardSidePadding, top = 12.dp, bottom = 24.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -473,16 +546,18 @@ private fun TagSelector(
     total: Int,
     selectedTag: String?,
     onSelectTag: (String?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val all = stringResource(R.string.all_tags)
     val untagged = stringResource(R.string.untagged)
-    Box {
+    Box(modifier) {
         TextButton(onClick = { expanded = true }) {
             Text(
                 text = selectedTag ?: all,
+                modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -536,7 +611,7 @@ private fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCli
                     modifier = Modifier.weight(1f),
                     style = type.headlineSmall,
                     fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Normal,
                 )
                 Surface(
                     shape = RoundedCornerShape(16.dp),

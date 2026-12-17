@@ -9,8 +9,11 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -61,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.hibihako.app.R
@@ -102,20 +107,15 @@ internal fun SettingsScreen(
             label = stringResource(R.string.default_export_resolution),
             onClick = { choosingResolution = true },
             leadingIcon = painterResource(R.drawable.ic_settings_resolution),
-        ) {
-            Text(
-                stringResource(R.string.export_resolution_value, exportResolution),
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
+            selectedValue = stringResource(R.string.export_resolution_value, exportResolution),
+        )
         SettingRow(
             label = stringResource(R.string.history_source_setting),
             enabled = historySource != null && navigationEnabled,
             onClick = { choosingHistorySource = true },
             leadingIcon = rememberVectorPainter(Icons.Outlined.DateRange),
-        ) {
-            historySource?.let { Text(stringResource(it.label), color = MaterialTheme.colorScheme.primary) }
-        }
+            selectedValue = historySource?.let { stringResource(it.label) },
+        )
         backupSettings()
         SettingsLink(
             R.string.about,
@@ -256,6 +256,7 @@ internal fun SettingsSection(
                 onClick = onToggle,
                 modifier = Modifier.semantics { stateDescription = description },
                 leadingIcon = leadingIcon,
+                singleLineLabel = true,
             ) {
                 Icon(
                     if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
@@ -279,15 +280,21 @@ private val ThemeMode.label: Int
     }
 
 @Composable
+internal fun AppIcon(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val icon = remember(context) {
+        context.applicationInfo.loadIcon(context.packageManager).toBitmap(width = 192, height = 192)
+            .asImageBitmap()
+    }
+    Image(icon, contentDescription = null, modifier = modifier)
+}
+
+@Composable
 internal fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
-    val icon = remember(context) {
-        context.applicationInfo.loadIcon(context.packageManager).toBitmap(width = 192, height = 192)
-            .asImageBitmap()
-    }
     val version = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }
@@ -300,7 +307,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
     }
 
     SettingsLayout(R.string.about, onBack) {
-        Image(icon, contentDescription = null, modifier = Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)))
+        AppIcon(Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)))
         Text(stringResource(R.string.about_app_name), style = MaterialTheme.typography.headlineSmall)
         Text(
             stringResource(R.string.app_version, version),
@@ -482,10 +489,19 @@ private fun SettingRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
     leadingIcon: Painter? = null,
+    selectedValue: String? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     SettingsCard {
-        SettingsItem(label, enabled = enabled, onClick = onClick, leadingIcon = leadingIcon, trailing = trailing)
+        SettingsItem(
+            label = label,
+            enabled = enabled,
+            onClick = onClick,
+            leadingIcon = leadingIcon,
+            singleLineLabel = true,
+            selectedValue = selectedValue,
+            trailing = trailing,
+        )
     }
 }
 
@@ -508,9 +524,12 @@ internal fun SettingsItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leadingIcon: Painter? = null,
+    singleLineLabel: Boolean = false,
+    selectedValue: String? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
+    val labelColor = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f)
     Row(
         modifier = modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
@@ -525,12 +544,41 @@ internal fun SettingsItem(
                 tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.38f),
             )
         }
-        Text(
-            label,
-            modifier = Modifier.weight(1f),
-            color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        trailing()
+        if (selectedValue == null) {
+            SettingsItemLabel(label, labelColor, Modifier.weight(1f), singleLineLabel)
+            trailing()
+        } else {
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val labelMaxWidth = maxWidth * 0.7f
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SettingsItemLabel(label, labelColor, Modifier.widthIn(max = labelMaxWidth), singleLine = true)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        Text(
+                            selectedValue,
+                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                            color = colors.primary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun SettingsItemLabel(label: String, color: Color, modifier: Modifier, singleLine: Boolean) {
+    Text(
+        label,
+        modifier = modifier,
+        color = color,
+        style = MaterialTheme.typography.bodyLarge,
+        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+        overflow = TextOverflow.Ellipsis,
+    )
 }

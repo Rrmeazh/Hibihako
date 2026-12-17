@@ -8,9 +8,15 @@
 ## 项目结构
 
 - 本项目是原生 Android 应用，使用 Kotlin、Jetpack Compose、Material 3、Room 和 DataStore。应用包名及命名空间为 `io.hibihako.app`，Kotlin 源文件在 `app/src/main/kotlin/app/`。
-- `ui/` 包含首页、搜索、标签管理、编辑、详情、分享和设置。用户界面文案放在 `app/src/main/res/values/strings.xml`。
+- `ui/` 包含首页、搜索框、标签管理、编辑、详情、分享、工具箱和设置。用户界面文案放在 `app/src/main/res/values/strings.xml`。
 - `data/AnniversaryDatabase.kt` 管理纪念日和标签，`data/AppPreferences.kt` 保存应用设置，`data/BackgroundPhotoStore.kt` 管理背景图片。
 - Android SDK、版本号和 Room schema 输出路径在 `app/build.gradle.kts` 中配置。本地 SDK 路径使用 `local.properties`。
+
+## 首页与设置
+
+- 首页顶栏左侧显示应用图标和「日々箱」，右侧显示当前标签。应用名称、当前标签和列表中的事件名称均用常规字重。
+- 底栏依次提供新增纪念日、查找、工具箱和设置。查找在首页顶栏下方展开，按名称实时筛选当前标签内的纪念日。切换标签时保留关键词，再次点击查找时收起搜索框并清除关键词。
+- 设置页一级项目的标题和选中值保持单行。右侧选中值超出可用宽度时自动横向滚动。
 
 ## 数据和功能约定
 
@@ -18,6 +24,7 @@
 - 每个纪念日最多关联一个标签。`tagId` 为 `null` 时归入「无标签」，删除自定义标签后保留关联的纪念日。「全部」和「无标签」是内置筛选项。
 - 详情卡和分享图片使用正方形。导出分辨率取用户设置的默认边长和背景有效裁剪边长中的较大值。
 - JSON 备份包含纪念日、标签和背景图片，备份格式版本与 Room schema 版本独立管理。恢复需先校验并显示确认，再通过数据库事务替换记录。
+- 工具箱提供「历史上的今天」和日期计算。历史事件按日期和 API 来源缓存，当天请求成功后优先读取该来源的缓存。可在设置中切换百度百科、Wikimedia REST API 和小小 API。
 - 「检查更新」读取 GitHub 的公开 Release 接口并比较版本。仓库的访问权限决定是否能获取公开版本。
 
 ## 构建和验证
@@ -35,12 +42,12 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## 数据库版本和发布
 
-- 首个正式版本确定后再导出 Room schema。常规构建将 schema 输出到 `app/build/room-schemas/`，在发布准备阶段运行以下命令，将该版本的快照导出到 `app/schemas/`。
+- 常规构建将 Room schema 输出到 `app/build/room-schemas/`。准备正式发布时运行以下命令，将当前数据库版本的快照导出到 `app/schemas/`。
 
   ```sh
   ./gradlew -PexportRoomSchema=true :app:assembleDebug
   ```
 
-- Room 数据库迁移用于正式发布版本之间的结构变更。开发中的构建以当前开发版本为基准。
-- 发布前核对 `versionName` 和 `versionCode`。为包含发布工作流的版本提交打上 `vX.Y.Z` 标签并推送，GitHub Actions 会自动从该标签构建、签名并发布含 `Hibihako.apk` 的 Release。[发布工作流](.github/workflows/release-apk.yml)
+- Room 数据库迁移用于正式发布版本之间的结构变更。数据库结构未变时沿用现有的数据库版本和 schema 快照。
+- 发布前更新 `versionName`，并确保 `versionCode` 大于上一个正式版本。为包含发布工作流的版本提交打上 `vX.Y.Z` 标签并推送，GitHub Actions 会自动从该标签构建、签名并发布含 `Hibihako.apk` 的 Release。[发布工作流](.github/workflows/release-apk.yml)
 - 本地发布密钥库放在 Git 已忽略的 `hibihako-signing/` 下。GitHub Actions 的签名配置使用 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD` 两个仓库 Secrets，密钥库包含一把签名密钥，密钥密码与密钥库密码相同。后续发布沿用同一签名密钥。
