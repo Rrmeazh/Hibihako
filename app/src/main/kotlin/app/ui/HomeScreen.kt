@@ -493,6 +493,7 @@ private fun ToolboxButton(onOpenPage: (ToolboxPage) -> Unit) {
                             onOpenPage(page)
                         },
                         shape = CircleShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     ) {
                         val icon = when (page) {
@@ -599,7 +600,7 @@ private fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCli
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
