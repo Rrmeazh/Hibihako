@@ -17,7 +17,16 @@
     <string name="confirm_delete_tag">删除「%1$s」后，相关纪念日会归入「无标签」。</string>
     <string name="filter_tags">切换标签</string>
     <string name="settings">设置</string>
-    <string name="toolbox">工具箱</string>
+    <string name="switch_view">切换视图</string>
+    <string name="view_list">条状视图</string>
+    <string name="view_grid">方块视图</string>
+    <string name="view_calendar">月历视图</string>
+    <string name="calendar_previous">上个月</string>
+    <string name="calendar_next">下个月</string>
+    <string name="calendar_month">%1$d 月</string>
+    <string name="calendar_year_reference">星期按 %1$d 年排列</string>
+    <string name="calendar_no_events">这个月暂无纪念日</string>
+    <string name="calendar_day_events">%1$d 月 %2$d 日，%3$d 个纪念日</string>
     <string name="history_on_this_day">历史上的今天</string>
     <string name="history_source_setting">历史上的今天 API</string>
     <string name="history_source_baidu">百度百科</string>

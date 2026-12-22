@@ -5,3 +5,4 @@ local.properties
 **/build/
 *.iml
 hibihako-signing/
+TODO.md

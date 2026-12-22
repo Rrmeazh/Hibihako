@@ -19,6 +19,7 @@ internal const val defaultThemeColor = 0xFF3F654E.toInt()
 
 internal enum class ThemeMode { System, Light, Dark }
 internal enum class ThemeColorSource { Custom, Wallpaper }
+internal enum class HomeView { List, Grid, Calendar }
 
 private val defaultThemeColorSource = ThemeColorSource.Wallpaper
 
@@ -35,6 +36,7 @@ internal class AppPreferences(context: Context) {
     private val themeColorKey = stringPreferencesKey("theme_color")
     private val customThemeColorKey = intPreferencesKey("custom_theme_color")
     private val historySourceKey = stringPreferencesKey("history_source")
+    private val homeViewKey = stringPreferencesKey("home_view")
 
     private val preferences = store.data
         .catch { error ->
@@ -42,6 +44,9 @@ internal class AppPreferences(context: Context) {
         }
 
     val exportResolution = preferences.map { it[exportResolutionKey] ?: defaultExportResolution }
+    val homeView = preferences.map { values ->
+        HomeView.entries.firstOrNull { it.name == values[homeViewKey] } ?: HomeView.List
+    }
     val historySource = preferences.map { values ->
         HistorySource.entries.firstOrNull { it.storageKey == values[historySourceKey] } ?: HistorySource.Baidu
     }
@@ -64,6 +69,10 @@ internal class AppPreferences(context: Context) {
 
     suspend fun setHistorySource(source: HistorySource) {
         store.edit { it[historySourceKey] = source.storageKey }
+    }
+
+    suspend fun setHomeView(view: HomeView) {
+        store.edit { it[homeViewKey] = view.name }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {

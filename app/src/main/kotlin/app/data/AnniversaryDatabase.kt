@@ -89,6 +89,7 @@ internal interface AnniversaryDao {
             anniversaries.backgroundColor, (anniversaries.backgroundPhoto IS NOT NULL) AS hasBackgroundPhoto,
             anniversaries.note
         FROM anniversaries LEFT JOIN tags ON tags.id = anniversaries.tagId
+        ORDER BY anniversaries.epochDay DESC, anniversaries.id ASC
         """,
     )
     fun observeAll(): Flow<List<StoredAnniversary>>
