@@ -1,16 +1,13 @@
 package io.hibihako.app.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,60 +47,66 @@ private enum class DateDirection(@StringRes val label: Int) {
 }
 
 @Composable
-internal fun DateCalculatorScreen(today: LocalDate, onBack: () -> Unit) {
+internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     var mode by rememberSaveable { mutableStateOf(CalculationMode.Offset) }
     var baseDate by rememberSaveable { mutableStateOf(today.toString()) }
     var firstDate by rememberSaveable { mutableStateOf(today.toString()) }
     var secondDate by rememberSaveable { mutableStateOf(today.toString()) }
     var direction by rememberSaveable { mutableStateOf(DateDirection.After) }
     var daysInput by rememberSaveable { mutableStateOf("") }
-    val focusManager = LocalFocusManager.current
 
-    SettingsLayout(R.string.date_calculator, onBack) {
-        Column(
-            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth().imePadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            CalculationOptions(CalculationMode.entries, mode, CalculationMode::label) {
-                focusManager.clearFocus()
-                mode = it
-            }
-            when (mode) {
-                CalculationMode.Offset -> {
-                    val base = parseIsoDate(baseDate)
-                    val days = daysInput.trim().toLongOrNull()?.takeIf { it >= 0 }
-                    val result = if (base != null && days != null) {
-                        shiftDate(base, if (direction == DateDirection.Before) -days else days)
-                    } else null
-                    val error = when {
-                        daysInput.isNotBlank() && days == null -> R.string.date_calculator_invalid_days
-                        base != null && days != null && result == null -> R.string.date_calculator_out_of_range
-                        else -> null
-                    }
-
-                    CalculatorDateField(R.string.date_calculator_base_date, baseDate, base, today) { baseDate = it }
-                    CalculationOptions(DateDirection.entries, direction, DateDirection::label) { direction = it }
-                    OutlinedTextField(
-                        value = daysInput,
-                        onValueChange = { daysInput = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.date_calculator_days)) },
-                        isError = error != null,
-                        supportingText = if (error != null) { { Text(stringResource(error)) } } else null,
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    )
-                    result?.let { CalculationResult(it.format(anniversaryDateFormatter)) }
+    HomeBottomSheet(R.string.date_calculator, onDismiss) {
+        val focusManager = LocalFocusManager.current
+        CalculationOptions(CalculationMode.entries, mode, CalculationMode::label) {
+            focusManager.clearFocus()
+            mode = it
+        }
+        when (mode) {
+            CalculationMode.Offset -> {
+                val base = parseIsoDate(baseDate)
+                val days = daysInput.trim().toLongOrNull()?.takeIf { it >= 0 }
+                val result = if (base != null && days != null) {
+                    shiftDate(base, if (direction == DateDirection.Before) -days else days)
+                } else null
+                val error = when {
+                    daysInput.isNotBlank() && days == null -> R.string.date_calculator_invalid_days
+                    base != null && days != null && result == null -> R.string.date_calculator_out_of_range
+                    else -> null
                 }
-                CalculationMode.Difference -> {
-                    val first = parseIsoDate(firstDate)
-                    val second = parseIsoDate(secondDate)
-                    CalculatorDateField(R.string.date_calculator_first_date, firstDate, first, today) { firstDate = it }
-                    CalculatorDateField(R.string.date_calculator_second_date, secondDate, second, today) { secondDate = it }
-                    if (first != null && second != null) {
-                        val days = abs(ChronoUnit.DAYS.between(first, second))
-                        CalculationResult(stringResource(R.string.date_calculator_day_result, days))
+
+                CalculatorDateField(R.string.date_calculator_base_date, baseDate, base, today) { baseDate = it }
+                CalculationOptions(DateDirection.entries, direction, DateDirection::label) { direction = it }
+                OutlinedTextField(
+                    value = daysInput,
+                    onValueChange = { daysInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.date_calculator_days)) },
+                    isError = error != null,
+                    supportingText = if (error != null) { { Text(stringResource(error)) } } else null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                )
+                if (result != null) {
+                    CalculationResult(result.format(anniversaryDateFormatter))
+                    Button(
+                        onClick = {
+                            focusManager.clearFocus()
+                            onAdd(result)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.date_calculator_add))
                     }
+                }
+            }
+            CalculationMode.Difference -> {
+                val first = parseIsoDate(firstDate)
+                val second = parseIsoDate(secondDate)
+                CalculatorDateField(R.string.date_calculator_first_date, firstDate, first, today) { firstDate = it }
+                CalculatorDateField(R.string.date_calculator_second_date, secondDate, second, today) { secondDate = it }
+                if (first != null && second != null) {
+                    val days = abs(ChronoUnit.DAYS.between(first, second))
+                    CalculationResult(stringResource(R.string.date_calculator_day_result, days))
                 }
             }
         }

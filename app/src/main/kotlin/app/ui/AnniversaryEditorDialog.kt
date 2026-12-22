@@ -36,7 +36,7 @@ import java.time.LocalDate
 @Composable
 internal fun AnniversaryEditorDialog(
     record: AnniversaryCardData?,
-    today: LocalDate,
+    initialDate: LocalDate,
     tags: List<String>,
     editStatus: EditStatus,
     onSave: (String, LocalDate, String?) -> Unit,
@@ -46,7 +46,7 @@ internal fun AnniversaryEditorDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(record?.name.orEmpty()) }
     var tag by rememberSaveable { mutableStateOf(record?.tag.orEmpty()) }
-    var epochDay by rememberSaveable { mutableStateOf((record?.date ?: today).toEpochDay()) }
+    var epochDay by rememberSaveable { mutableStateOf(initialDate.toEpochDay()) }
     var choosingDate by rememberSaveable { mutableStateOf(false) }
     var choosingTag by rememberSaveable { mutableStateOf(false) }
     var confirmingDeletion by rememberSaveable { mutableStateOf(false) }
@@ -56,8 +56,6 @@ internal fun AnniversaryEditorDialog(
     val tagName = tag.takeIf { it == record?.tag || it in tags } ?: tag.trim()
     val invalidTag = tagName == all
     val editable = editStatus == EditStatus.Idle || editStatus == EditStatus.Failed
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
     val deleteColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
 
     if (confirmingDeletion && record != null && onDelete != null) {
@@ -90,108 +88,121 @@ internal fun AnniversaryEditorDialog(
         return
     }
 
-    AlertDialog(
-        onDismissRequest = { if (editable) onDismiss() },
-        title = {
-            Text(stringResource(if (record == null) R.string.add_anniversary else R.string.edit_anniversary))
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.anniversary_name)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    enabled = editable,
-                )
-                OutlinedButton(
-                    onClick = { choosingDate = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = editable,
-                ) {
-                    Text(date.format(anniversaryDateFormatter))
-                }
-                Box {
-                    OutlinedTextField(
-                        value = tag,
-                        onValueChange = { tag = it },
-                        label = { Text(stringResource(R.string.anniversary_tag)) },
-                        placeholder = { Text(untagged) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
+    val fields: @Composable () -> Unit = {
+        val focusManager = LocalFocusManager.current
+        val keyboardController = LocalSoftwareKeyboardController.current
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text(stringResource(R.string.anniversary_name)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            enabled = editable,
+        )
+        OutlinedButton(
+            onClick = {
+                focusManager.clearFocus()
+                choosingDate = true
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = editable,
+        ) {
+            Text(date.format(anniversaryDateFormatter))
+        }
+        Box {
+            OutlinedTextField(
+                value = tag,
+                onValueChange = { tag = it },
+                label = { Text(stringResource(R.string.anniversary_tag)) },
+                placeholder = { Text(untagged) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                enabled = editable,
+                isError = invalidTag,
+                supportingText = if (invalidTag) {
+                    { Text(stringResource(R.string.reserved_tag)) }
+                } else {
+                    null
+                },
+                trailingIcon = {
+                    IconButton(
+                        onClick = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                            choosingTag = true
+                        },
                         enabled = editable,
-                        isError = invalidTag,
-                        supportingText = if (invalidTag) {
-                            { Text(stringResource(R.string.reserved_tag)) }
-                        } else {
-                            null
-                        },
-                        trailingIcon = {
-                            IconButton(
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                    choosingTag = true
-                                },
-                                enabled = editable,
-                            ) {
-                                Icon(Icons.Default.ArrowDropDown, stringResource(R.string.filter_tags))
-                            }
-                        },
-                    )
-                    DropdownMenu(expanded = choosingTag, onDismissRequest = { choosingTag = false }) {
-                        (listOf(untagged) + tags).forEach { option ->
-                            DropdownMenuItem(text = { Text(option) }, onClick = {
-                                tag = option
-                                choosingTag = false
-                            })
-                        }
+                    ) {
+                        Icon(Icons.Default.ArrowDropDown, stringResource(R.string.filter_tags))
                     }
-                }
-                if (editStatus == EditStatus.Failed) {
-                    Text(stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
+                },
+            )
+            DropdownMenu(expanded = choosingTag, onDismissRequest = { choosingTag = false }) {
+                (listOf(untagged) + tags).forEach { option ->
+                    DropdownMenuItem(text = { Text(option) }, onClick = {
+                        tag = option
+                        choosingTag = false
+                    })
                 }
             }
-        },
-        confirmButton = {
-            Row(
-                modifier = if (onDelete != null) Modifier.fillMaxWidth() else Modifier,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val actionModifier = if (onDelete != null) Modifier.weight(1f) else Modifier
-                if (onDelete != null) {
-                    TextButton(
-                        modifier = actionModifier,
-                        onClick = {
-                            onClearError()
-                            confirmingDeletion = true
-                        },
-                        enabled = editable,
-                        colors = deleteColors,
-                    ) {
-                        Text(stringResource(R.string.delete))
-                    }
-                }
-                TextButton(modifier = actionModifier, onClick = onDismiss, enabled = editable) {
-                    Text(stringResource(R.string.cancel))
-                }
+        }
+        if (editStatus == EditStatus.Failed) {
+            Text(stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    val actions: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val actionModifier = Modifier.weight(1f)
+            if (onDelete != null) {
                 TextButton(
                     modifier = actionModifier,
-                    enabled = editable && name.isNotBlank() && !invalidTag,
                     onClick = {
-                        val optionalTag = tagName.takeUnless { it.isEmpty() || it == untagged }
-                        onSave(name.trim(), date, optionalTag)
+                        onClearError()
+                        confirmingDeletion = true
                     },
+                    enabled = editable,
+                    colors = deleteColors,
                 ) {
-                    Text(stringResource(R.string.save))
+                    Text(stringResource(R.string.delete))
                 }
             }
-        },
-    )
+            TextButton(modifier = actionModifier, onClick = onDismiss, enabled = editable) {
+                Text(stringResource(R.string.cancel))
+            }
+            TextButton(
+                modifier = actionModifier,
+                enabled = editable && name.isNotBlank() && !invalidTag,
+                onClick = {
+                    val optionalTag = tagName.takeUnless { it.isEmpty() || it == untagged }
+                    onSave(name.trim(), date, optionalTag)
+                },
+            ) {
+                Text(stringResource(R.string.save))
+            }
+        }
+    }
+
+    if (record == null) {
+        HomeBottomSheet(R.string.add_anniversary, onDismiss, dismissEnabled = editable) {
+            fields()
+            actions()
+        }
+    } else {
+        AlertDialog(
+            onDismissRequest = { if (editable) onDismiss() },
+            title = { Text(stringResource(R.string.edit_anniversary)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) { fields() }
+            },
+            confirmButton = actions,
+        )
+    }
 
     if (choosingDate) {
         DateSelectionDialog(

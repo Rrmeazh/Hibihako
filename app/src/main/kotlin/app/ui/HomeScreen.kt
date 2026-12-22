@@ -162,7 +162,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     val selectedTag = if (selectedTagId == untaggedFilterId) untagged
     else tags.firstOrNull { it.id == selectedTagId }?.name
     var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var editing by rememberSaveable { mutableStateOf(false) }
+    var editorDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var sharing by rememberSaveable { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var showingSearch by rememberSaveable { mutableStateOf(false) }
@@ -189,7 +189,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
         searchQuery = ""
     }
 
-    BackHandler(enabled = !editing && (settingsPage != null || toolPage != null || showingSearch || currentId != null)) {
+    BackHandler(enabled = editorDate == null && (settingsPage != null || toolPage != null || showingSearch || currentId != null)) {
         when {
             settingsPage == SettingsPage.Main && backupStatus == BackupStatus.Restoring -> Unit
             settingsPage == SettingsPage.Main -> settingsPage = null
@@ -223,14 +223,14 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                 detailId = null
                 sharing = false
             }
-            editing = false
+            editorDate = null
             viewModel.clearEditStatus()
         }
     }
     LaunchedEffect(currentId, records) {
         if (currentId != null && records != null && currentRecord == null) {
             detailId = null
-            editing = false
+            editorDate = null
             sharing = false
         }
     }
@@ -281,8 +281,6 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             load = viewModel::historyOn,
             onBack = { toolPage = null },
         )
-    } else if (toolPage == ToolPage.DateCalculator) {
-        DateCalculatorScreen(today = today, onBack = { toolPage = null })
     } else if (currentId == null) {
         HomeScreen(
             records = records.orEmpty(),
@@ -320,8 +318,18 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                     showingSearch = true
                 }
             },
-            onAdd = { editing = true },
+            onAdd = { editorDate = today },
         )
+        if (toolPage == ToolPage.DateCalculator) {
+            DateCalculatorSheet(
+                today = today,
+                onAdd = { date ->
+                    toolPage = null
+                    editorDate = date
+                },
+                onDismiss = { toolPage = null },
+            )
+        }
     } else if (sharing && currentRecord != null) {
         AnniversaryShareScreen(
             record = currentRecord,
@@ -340,7 +348,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                 backgroundPhotoFailed = backgroundPhotoFailed,
                 backgroundSaving = backgroundStatus == BackgroundStatus.Saving,
                 onBack = { detailId = null },
-                onEdit = { editing = true },
+                onEdit = { editorDate = currentRecord?.date },
                 onBackgroundColor = { viewModel.setBackgroundColor(currentId, it) },
                 onBackgroundPhoto = { viewModel.setBackgroundPhoto(currentId, it) },
                 onSaveNote = { viewModel.saveNote(currentId, it) },
@@ -348,17 +356,18 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             )
         }
     }
-    if (editing && (currentId == null || currentRecord != null)) {
+    val initialDate = editorDate
+    if (initialDate != null && (currentId == null || currentRecord != null)) {
         AnniversaryEditorDialog(
             record = currentRecord,
-            today = today,
+            initialDate = initialDate,
             tags = tagNames,
             editStatus = editStatus,
             onSave = { name, date, tag -> viewModel.save(currentId, name, date, tag) },
             onDelete = currentId?.let { id -> { viewModel.delete(id) } },
             onClearError = viewModel::clearEditStatus,
             onDismiss = {
-                editing = false
+                editorDate = null
                 viewModel.clearEditStatus()
             },
         )
@@ -385,7 +394,7 @@ internal fun HomeScreen(
     onOpenToolPage: (ToolPage) -> Unit,
     onSearch: () -> Unit,
     onSettings: (() -> Unit)? = null,
-    onAdd: (() -> Unit)? = null,
+    onAdd: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
@@ -455,8 +464,12 @@ internal fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HomeActionButton(R.string.add_anniversary, rememberVectorPainter(Icons.Default.Add), onAdd)
+                    HomeActionButton(R.string.add_anniversary, rememberVectorPainter(Icons.Default.Add)) {
+                        focusManager.clearFocus()
+                        onAdd()
+                    }
                     HomeActionButton(R.string.date_calculator, painterResource(R.drawable.ic_calculator)) {
+                        focusManager.clearFocus()
                         onOpenToolPage(ToolPage.DateCalculator)
                     }
                     ViewMenu(homeView, onChangeView)

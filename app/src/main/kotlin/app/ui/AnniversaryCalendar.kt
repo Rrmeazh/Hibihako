@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,8 +20,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -87,35 +90,43 @@ internal fun AnniversaryCalendar(
         leapDay.year
     } else today.year
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(1),
-        state = listState,
-        modifier = modifier,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "calendar") {
+    Column(modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
+        BoxWithConstraints {
+            // Leave room for events even with the keyboard open or in landscape.
+            val eventSpace = minOf(104.dp, maxHeight * 0.4f)
             MonthPanel(
                 month = YearMonth.of(referenceYear, month),
                 today = today,
                 byDay = byDay,
                 yearColors = yearColors,
                 selectedDay = selectedDay,
-                onSelect = onSelect,
+                onSelect = {
+                    listState.requestScrollToItem(0)
+                    onSelect(it)
+                },
+                modifier = Modifier.heightIn(max = maxHeight - eventSpace),
             )
         }
-        if (events.isEmpty()) {
-            item {
-                Text(
-                    stringResource(R.string.calendar_no_events),
-                    modifier = Modifier.padding(top = 12.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(1),
+            state = listState,
+            modifier = Modifier.weight(1f).padding(top = 12.dp),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (events.isEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.calendar_no_events),
+                        modifier = Modifier.padding(top = 12.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
-        }
-        items(visible, key = { it.id }) { record ->
-            AnniversaryCard(record, today, onClick = { onOpen(record.id) })
+            items(visible, key = { it.id }) { record ->
+                AnniversaryCard(record, today, onClick = { onOpen(record.id) })
+            }
         }
     }
 }
@@ -129,6 +140,7 @@ private fun MonthPanel(
     yearColors: Map<Int, Color>,
     selectedDay: Int?,
     onSelect: (CalendarSelection) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val yearsByDay = remember(byDay) {
@@ -136,10 +148,15 @@ private fun MonthPanel(
     }
     val years = remember(yearsByDay) { yearsByDay.values.flatten().distinct().sortedDescending() }
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(22.dp),
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 12.dp)) {
+        val scroll = rememberScrollState()
+        Column(
+            Modifier.verticalScroll(scroll, enabled = scroll.maxValue > 0)
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onSelect(CalendarSelection(month.month.minus(1))) }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.calendar_previous))
