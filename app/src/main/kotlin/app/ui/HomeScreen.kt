@@ -292,6 +292,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             calendarSelection = calendarSelection,
             onCalendarSelect = { calendarSelection = it },
             onChangeView = { view ->
+                if (view == HomeView.Calendar) calendarSelection = null
                 listState.requestScrollToItem(0)
                 searchListState.requestScrollToItem(0)
                 viewModel.setHomeView(view)
