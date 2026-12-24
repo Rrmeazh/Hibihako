@@ -19,12 +19,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -41,11 +39,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -60,12 +54,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,9 +91,7 @@ internal fun AnniversaryShareScreen(
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val editingStyle = onSaveStyle != null
-    var rounded by rememberSaveable { mutableStateOf(record.style.roundedCountdown) }
-    var showTag by rememberSaveable { mutableStateOf(record.style.showTag) }
-    var showBrand by rememberSaveable { mutableStateOf(record.style.showBrand) }
+    var style by rememberSaveable(record.id) { mutableStateOf(record.style) }
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
     var overrideBackground by rememberSaveable { mutableStateOf(false) }
     var customColor by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -163,7 +153,6 @@ internal fun AnniversaryShareScreen(
         backgroundPhotoFailed
     }
 
-    val style = AnniversaryStyle(rounded, showTag, showBrand)
     val options = anniversaryCardOptions(record, today, shareBackground, style)
     val exportResolution = maxOf(defaultResolution, shareBackground.photo?.pixelSize ?: 0)
     val invalidPhoto = overrideBackground && photoFailed
@@ -333,11 +322,7 @@ internal fun AnniversaryShareScreen(
                                 },
                             )
                             HorizontalDivider()
-                            CountdownShapeRow(rounded, !busy) { rounded = it }
-                            HorizontalDivider()
-                            ShareToggle(stringResource(R.string.show_tag), showTag, !busy) { showTag = it }
-                            HorizontalDivider()
-                            ShareToggle(stringResource(R.string.show_app_brand), showBrand, !busy) { showBrand = it }
+                            DetailStyleOptions(style, enabled = !busy, dividers = true) { style = it }
                         }
                     }
                 }
@@ -389,6 +374,30 @@ internal fun AnniversaryShareScreen(
     }
 }
 
+@Composable
+internal fun DetailStyleOptions(
+    style: AnniversaryStyle,
+    enabled: Boolean = true,
+    dividers: Boolean = false,
+    onChange: (AnniversaryStyle) -> Unit,
+) {
+    SettingControlRow(stringResource(R.string.countdown_shape)) {
+        SettingSegments(
+            labels = listOf(R.string.countdown_strip, R.string.countdown_rounded),
+            selected = if (style.roundedCountdown) 1 else 0,
+            modifier = optionPairModifier,
+            enabled = enabled,
+        ) { index ->
+            val rounded = index == 1
+            if (rounded != style.roundedCountdown) onChange(style.copy(roundedCountdown = rounded))
+        }
+    }
+    if (dividers) HorizontalDivider()
+    SettingsToggle(stringResource(R.string.show_tag), style.showTag, enabled) { onChange(style.copy(showTag = it)) }
+    if (dividers) HorizontalDivider()
+    SettingsToggle(stringResource(R.string.show_app_brand), style.showBrand, enabled) { onChange(style.copy(showBrand = it)) }
+}
+
 private val optionPairModifier = Modifier.fillMaxWidth(0.66f)
 
 @Composable
@@ -398,7 +407,7 @@ private fun BackgroundActions(
     onPhoto: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    ShareSettingRow(stringResource(R.string.change_background)) {
+    SettingControlRow(stringResource(R.string.change_background)) {
         Row(optionPairModifier) {
             listOf(R.string.use_solid_background, R.string.use_photo_background).forEachIndexed { index, option ->
                 val isPhoto = index == 1
@@ -418,59 +427,12 @@ private fun BackgroundActions(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CountdownShapeRow(rounded: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    ShareSettingRow(stringResource(R.string.countdown_shape)) {
-        SingleChoiceSegmentedButtonRow(optionPairModifier) {
-            listOf(R.string.countdown_strip, R.string.countdown_rounded).forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = rounded == (index == 1),
-                    onClick = { onSelect(index == 1) },
-                    enabled = enabled,
-                    shape = SegmentedButtonDefaults.itemShape(index, count = 2),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = colors.primaryContainer,
-                        activeContentColor = colors.onPrimaryContainer,
-                        inactiveContainerColor = Color.Transparent,
-                        inactiveContentColor = colors.primary,
-                    ),
-                    icon = {},
-                ) { OptionLabel(option) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OptionLabel(@StringRes label: Int) {
+internal fun OptionLabel(@StringRes label: Int) {
     BasicText(
         text = stringResource(label),
         style = MaterialTheme.typography.labelLarge.copy(color = LocalContentColor.current),
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
     )
-}
-
-@Composable
-private fun ShareToggle(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    ShareSettingRow(
-        label,
-        Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-    ) {
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-    }
-}
-
-@Composable
-private fun ShareSettingRow(label: String, modifier: Modifier = Modifier, control: @Composable () -> Unit) {
-    Row(
-        modifier = modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        control()
-    }
 }

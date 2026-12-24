@@ -16,6 +16,7 @@ import android.text.TextUtils
 import android.text.style.RelativeSizeSpan
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import androidx.core.graphics.withSave
 import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.SquarePhotoCrop
@@ -26,6 +27,7 @@ import kotlinx.coroutines.withContext
 
 internal data class CardOptions(
     val mode: CardMode,
+    val typeface: Typeface?,
     val title: String,
     val direction: String?,
     val unit: String?,
@@ -34,6 +36,7 @@ internal data class CardOptions(
     val date: String,
     val tag: String?,
     val brandName: String?,
+    val customIcon: Bitmap?,
     val background: AnniversaryBackground,
     val surfaceColor: Int,
     val textColor: Int,
@@ -88,7 +91,7 @@ internal class CardRenderer(
 
     private val titleSize = if (compact) homeEventNameSize.value * gridUnit else width / 18 * textScale
     private val title = run {
-        val titlePaint = textPaint(textColor, titleSize, medium = !compact)
+        val titlePaint = card.textPaint(textColor, titleSize, medium = !compact)
         val text = SpannableStringBuilder(card.title)
         if (!compact && card.direction != null) {
             text.append(' ')
@@ -103,14 +106,14 @@ internal class CardRenderer(
     }
     private val titleHeight = if (compact) maxOf(title.height.toFloat(), titleSize * 1.5f) else title.height.toFloat()
     private val dateSize = if (compact) homeEventDateSize.value * gridUnit else width / 24 * textScale
-    private val datePaint = textPaint(if (compact) card.dateColor else textColor, dateSize).apply {
+    private val datePaint = card.textPaint(if (compact) card.dateColor else textColor, dateSize).apply {
         val measured = measureText(card.date)
         if (measured > contentWidth) textSize *= contentWidth / measured
     }
     private val dateBounds = Rect().also { datePaint.getTextBounds(card.date, 0, card.date.length, it) }
     private val dateHeight = maxOf(dateSize, dateBounds.height().toFloat())
     private val tagPadding = if (compact) 9 * gridUnit else width * 0.032f
-    private val tagPaint = textPaint(
+    private val tagPaint = card.textPaint(
         card.tagColors.text.toArgb(),
         if (compact) 11 * gridUnit else width / 30 * textScale,
         medium = true,
@@ -134,13 +137,16 @@ internal class CardRenderer(
         CountdownText(card, if (custom) textColor else card.panelTextColor, size, available, layout.panelHeight)
     }
     private val tagHalfWidth = tagPaint.measureText(tag.orEmpty()) / 2 + tagPadding
-    private val drawBrand: (Canvas.() -> Unit)? = card.brandName?.let { name ->
-        val brandPaint = textPaint(textColor, width * 0.032f * textScale, medium = true)
-        val nameWidth = brandPaint.measureText(name)
+    private val drawBrand: (Canvas.() -> Unit)? = card.brandName?.let { label ->
+        val brandPaint = card.textPaint(textColor, width * 0.032f * textScale, medium = true)
         val iconGap = brandPaint.textSize / 2
+        val name = TextUtils.ellipsize(label, brandPaint, contentWidth - iconSize - iconGap, TextUtils.TruncateAt.END).toString()
+        val nameWidth = brandPaint.measureText(name)
         val start = ((width - iconSize - iconGap - nameWidth) / 2).roundToInt()
         val top = layout.brandTop.roundToInt()
-        val icon = context.applicationInfo.loadIcon(context.packageManager).mutate()
+        val icon = card.customIcon?.let {
+            RoundedBitmapDrawableFactory.create(context.resources, it).apply { cornerRadius = iconSize / 4f }
+        } ?: context.applicationInfo.loadIcon(context.packageManager).mutate()
         icon.setBounds(start, top, start + iconSize, top + iconSize)
         fun Canvas.() {
             icon.draw(this)
@@ -189,8 +195,8 @@ private class CountdownText(card: CardOptions, color: Int, size: Float, width: F
     private val number = card.countdown
     private val prefix = if (card.unit != null) "${card.direction} " else ""
     private val suffix = card.unit?.let { " $it" }.orEmpty()
-    private val digits = textPaint(color, size, medium = true)
-    private val label = textPaint(color, size / 2)
+    private val digits = card.textPaint(color, size, medium = true)
+    private val label = card.textPaint(color, size / 2)
     private val numberWidth: Float
     private val prefixWidth: Float
     private val totalWidth: Float
@@ -222,11 +228,11 @@ private class CountdownText(card: CardOptions, color: Int, size: Float, width: F
     }
 }
 
-private fun textPaint(color: Int, size: Float, medium: Boolean = false) =
+private fun CardOptions.textPaint(color: Int, size: Float, medium: Boolean = false) =
     TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         textSize = size
-        typeface = Typeface.create(if (medium) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+        typeface = this@textPaint.typeface ?: Typeface.create(if (medium) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
     }
 
 private fun Canvas.drawCentered(text: String, x: Float, centerY: Float, paint: TextPaint) {

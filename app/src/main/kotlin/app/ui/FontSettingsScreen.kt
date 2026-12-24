@@ -1,0 +1,121 @@
+package io.hibihako.app.ui
+
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import io.hibihako.app.R
+import io.hibihako.app.data.AppFontStore
+import io.hibihako.app.data.AppFonts
+import io.hibihako.app.data.FontSelection
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun FontSettingsScreen(
+    saved: AppFonts,
+    store: AppFontStore,
+    today: LocalDate,
+    onSave: suspend (FontSelection) -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val supportsFallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    var draft by rememberSaveable { mutableStateOf(saved.selection) }
+    var preview by remember { mutableStateOf(saved) }
+    var pickingFallback by rememberSaveable { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
+    val busy = working || preview.selection != draft
+
+    fun cancel() {
+        if (busy) return
+        draft.files.forEach(store::discard)
+        onBack()
+    }
+
+    fun reportInvalidFont() {
+        Toast.makeText(context, R.string.font_invalid, Toast.LENGTH_LONG).show()
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        working = true
+        scope.launch {
+            try {
+                val font = store.importFont(uri)
+                draft = if (pickingFallback) draft.copy(fallback = font) else draft.copy(primary = font)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                reportInvalidFont()
+            } finally {
+                working = false
+            }
+        }
+    }
+    LaunchedEffect(draft) {
+        if (draft == preview.selection) return@LaunchedEffect
+        try {
+            val next = store.load(draft)
+            (preview.selection.files - draft.files).forEach(store::discard)
+            preview = next
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            (draft.files - preview.selection.files).forEach(store::discard)
+            draft = preview.selection
+            reportInvalidFont()
+        }
+    }
+
+    AppearanceEditor(
+        title = R.string.app_fonts,
+        hint = if (supportsFallback) R.string.font_hint else R.string.font_hint_legacy,
+        busy = busy,
+        canSave = draft != saved.selection,
+        canReset = draft != FontSelection(),
+        resetLabel = R.string.reset_fonts,
+        onReset = { draft = FontSelection() },
+        onCancel = ::cancel,
+        onSave = { onSave(draft) },
+        onBack = onBack,
+    ) { enabled ->
+        AppFontTheme(preview.typeface) { ExampleAnniversaryCard(today) }
+        SettingsCard {
+            Column {
+                fun chooseFont(fallback: Boolean) {
+                    pickingFallback = fallback
+                    // Some document providers report fonts as application/octet-stream.
+                    picker.launch(arrayOf("*/*"))
+                }
+                SettingsItem(
+                    label = stringResource(R.string.primary_font),
+                    selectedValue = draft.primary?.name ?: stringResource(R.string.system_default),
+                    enabled = enabled,
+                    onClick = { chooseFont(false) },
+                ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                SettingsItem(
+                    label = stringResource(R.string.fallback_font),
+                    selectedValue = draft.fallback?.name ?: stringResource(R.string.system_default),
+                    enabled = enabled && supportsFallback && draft.primary != null,
+                    onClick = { chooseFont(true) },
+                ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+            }
+        }
+    }
+}

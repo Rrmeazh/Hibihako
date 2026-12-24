@@ -13,8 +13,8 @@ android {
         applicationId = "io.hibihako.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 7
+        versionName = "0.5.0"
     }
 
     buildFeatures {
@@ -29,15 +29,6 @@ android {
 
 kotlin {
     jvmToolchain(17)
-}
-
-ksp {
-    val schemaDirectory = if (providers.gradleProperty("exportRoomSchema").orNull == "true") {
-        layout.projectDirectory.dir("schemas")
-    } else {
-        layout.buildDirectory.dir("room-schemas").get()
-    }
-    arg("room.schemaLocation", schemaDirectory.asFile.absolutePath)
 }
 
 dependencies {

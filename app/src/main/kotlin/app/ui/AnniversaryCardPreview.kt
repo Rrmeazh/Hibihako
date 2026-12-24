@@ -53,6 +53,7 @@ internal fun anniversaryCardOptions(
     }
     return CardOptions(
         mode = mode,
+        typeface = LocalAppTypeface.current,
         title = record.name,
         direction = direction,
         unit = if (compact && direction != null) stringResource(R.string.day_unit) else null,
@@ -60,7 +61,10 @@ internal fun anniversaryCardOptions(
         countdown = if (distance == 0L) stringResource(R.string.date_today) else abs(distance).toString(),
         date = record.date.format(if (compact) squareDateFormatter else anniversaryDateFormatter),
         tag = if (compact || style.showTag) record.tag ?: stringResource(R.string.untagged) else null,
-        brandName = if (!compact && style.showBrand) stringResource(R.string.app_name) else null,
+        customIcon = LocalAppIcon.current,
+        brandName = if (!compact && style.showBrand) {
+            rememberShortcutState().name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.app_name)
+        } else null,
         background = if (compact) AnniversaryBackground() else background,
         surfaceColor = colors.surface.toArgb(),
         textColor = colors.onSurface.toArgb(),

@@ -33,7 +33,7 @@ internal data class AnniversaryStyle(
     @ColumnInfo(defaultValue = "0") val roundedCountdown: Boolean = false,
     @ColumnInfo(defaultValue = "1") val showTag: Boolean = true,
     @ColumnInfo(defaultValue = "1") val showBrand: Boolean = true,
-)
+) : java.io.Serializable
 
 @Entity(
     tableName = "anniversaries",
@@ -143,7 +143,7 @@ internal interface AnniversaryDao {
     suspend fun deleteAnniversary(id: Long)
 }
 
-@Database(entities = [AnniversaryEntity::class, TagEntity::class], version = 3)
+@Database(entities = [AnniversaryEntity::class, TagEntity::class], version = 3, exportSchema = false)
 internal abstract class AnniversaryDatabase : RoomDatabase() {
     abstract fun anniversaries(): AnniversaryDao
 
@@ -232,7 +232,7 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
         check(dao.setNote(id, note) == 1) { "Anniversary $id no longer exists" }
     }
 
-    suspend fun save(id: Long?, name: String, date: LocalDate, tag: String?) {
+    suspend fun save(id: Long?, name: String, date: LocalDate, tag: String?, defaultStyle: AnniversaryStyle) {
         database.withTransaction {
             val tagId = tag?.let {
                 val inserted = dao.insertTag(TagEntity(name = it))
@@ -240,7 +240,9 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
             }
             val epochDay = date.toEpochDay()
             if (id == null) {
-                dao.insertAnniversary(AnniversaryEntity(name = name, epochDay = epochDay, tagId = tagId))
+                dao.insertAnniversary(
+                    AnniversaryEntity(name = name, epochDay = epochDay, tagId = tagId, style = defaultStyle),
+                )
             } else {
                 check(dao.updateAnniversary(id, name, epochDay, tagId) == 1) {
                     "Anniversary ${id} no longer exists"

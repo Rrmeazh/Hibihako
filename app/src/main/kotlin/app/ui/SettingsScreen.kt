@@ -2,6 +2,7 @@ package io.hibihako.app.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -14,17 +15,22 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -40,28 +46,38 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -71,6 +87,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.hibihako.app.R
+import io.hibihako.app.data.AnniversaryStyle
 import io.hibihako.app.data.Appearance
 import io.hibihako.app.data.HistorySource
 import io.hibihako.app.data.ThemeColorSource
@@ -79,10 +96,11 @@ import io.hibihako.app.data.compareReleaseVersions
 import io.hibihako.app.data.exportResolutions
 import io.hibihako.app.data.hibihakoProjectUrl
 import io.hibihako.app.data.latestReleaseTag
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-internal enum class SettingsPage { Main, Tags, About }
+internal enum class SettingsPage { Main, ThemeColor, Fonts, AppIcon, Tags, About }
 
 private val settingsIconSize = 22.dp
 private val settingsIconGap = 12.dp
@@ -90,6 +108,8 @@ private val settingsIconGap = 12.dp
 @Composable
 internal fun SettingsScreen(
     exportResolution: Int,
+    defaultStyle: AnniversaryStyle,
+    onDefaultStyleChange: (AnniversaryStyle) -> Unit,
     onResolutionChange: (Int) -> Unit,
     historySource: HistorySource?,
     onHistorySourceChange: (HistorySource) -> Unit,
@@ -99,10 +119,19 @@ internal fun SettingsScreen(
     themeSettings: @Composable () -> Unit,
     backupSettings: @Composable () -> Unit,
 ) {
+    var styleExpanded by rememberSaveable { mutableStateOf(false) }
     var choosingResolution by rememberSaveable { mutableStateOf(false) }
     var choosingHistorySource by rememberSaveable { mutableStateOf(false) }
     SettingsLayout(R.string.settings, onBack, backEnabled = navigationEnabled) {
         themeSettings()
+        SettingsSection(
+            label = R.string.default_detail_style,
+            leadingIcon = painterResource(R.drawable.ic_settings_detail),
+            expanded = styleExpanded,
+            onToggle = { styleExpanded = !styleExpanded },
+        ) {
+            DetailStyleOptions(defaultStyle, onChange = onDefaultStyleChange)
+        }
         SettingsLink(
             R.string.tag_management,
             enabled = navigationEnabled,
@@ -160,90 +189,158 @@ internal fun SettingsScreen(
 @Composable
 internal fun ThemeSettings(
     appearance: Appearance,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onThemeColor: () -> Unit,
+    fontName: String?,
+    onFonts: () -> Unit,
+    onAppIcon: () -> Unit,
+    onHomeTitleChange: (String) -> Unit,
     onModeChange: (ThemeMode) -> Unit,
-    onColorChange: (Int) -> Unit,
-    onWallpaperColor: () -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    var choosingMode by rememberSaveable { mutableStateOf(false) }
-    var choosingColor by rememberSaveable { mutableStateOf(false) }
-    var editingColor by rememberSaveable { mutableStateOf(false) }
-    val wallpaperAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val colorSource = if (wallpaperAvailable) appearance.colorSource else ThemeColorSource.Custom
     SettingsSection(
-        label = R.string.theme_settings,
+        label = R.string.appearance_settings,
         leadingIcon = painterResource(R.drawable.ic_settings_palette),
         expanded = expanded,
-        onToggle = { expanded = !expanded },
+        onToggle = onToggle,
     ) {
-        SettingsItem(stringResource(R.string.dark_mode), onClick = { choosingMode = true }) {
-            Text(stringResource(appearance.mode.label), color = MaterialTheme.colorScheme.primary)
-        }
-        val wallpaper = colorSource == ThemeColorSource.Wallpaper
+        ThemeModeRow(appearance.mode, onModeChange)
+        val wallpaper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && appearance.colorSource == ThemeColorSource.Wallpaper
         SettingsItem(
             label = stringResource(R.string.theme_color),
-            onClick = { choosingColor = true },
+            onClick = onThemeColor,
             selectedValue = if (wallpaper) {
                 stringResource(R.string.theme_color_wallpaper)
             } else {
                 formatHexColor(appearance.customColor)
             },
             swatch = if (wallpaper) MaterialTheme.colorScheme.primary else Color(appearance.customColor),
-        )
+        ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
+        SettingsItem(
+            label = stringResource(R.string.app_fonts),
+            onClick = onFonts,
+            selectedValue = fontName ?: stringResource(R.string.system_default),
+        ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
+        HomeTitleSetting(appearance.homeTitle, onHomeTitleChange)
+        SettingsItem(stringResource(R.string.app_icon), onClick = onAppIcon) {
+            AppIcon(Modifier.size(28.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
     }
+}
 
-    if (choosingMode) {
-        SettingsChoices(
-            title = R.string.dark_mode,
-            options = ThemeMode.entries,
-            selected = appearance.mode,
-            label = { stringResource(it.label) },
-            onSelect = {
-                onModeChange(it)
-                choosingMode = false
-            },
-            onDismiss = { choosingMode = false },
-        )
+@Composable
+private fun HomeTitleSetting(title: String?, onSave: (String) -> Unit) {
+    val label = stringResource(R.string.home_title_setting)
+    val default = stringResource(R.string.home_title)
+    var draft by rememberSaveable { mutableStateOf<String?>(null) }
+    SettingsItem(label, onClick = { draft = title.orEmpty() }, selectedValue = title ?: default) {
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
     }
-    if (choosingColor) {
-        SettingsChoices(
-            title = R.string.theme_color,
-            options = ThemeColorSource.entries,
-            selected = colorSource,
-            label = {
-                stringResource(
-                    when (it) {
-                        ThemeColorSource.Custom -> R.string.choose_theme_color
-                        ThemeColorSource.Wallpaper -> if (wallpaperAvailable) {
-                            R.string.theme_color_wallpaper
-                        } else {
-                            R.string.theme_color_wallpaper_unavailable
-                        }
-                    },
-                )
-            },
-            enabled = { wallpaperAvailable || it == ThemeColorSource.Custom },
-            onSelect = {
-                choosingColor = false
-                when (it) {
-                    ThemeColorSource.Custom -> editingColor = true
-                    ThemeColorSource.Wallpaper -> onWallpaperColor()
-                }
-            },
-            onDismiss = { choosingColor = false },
-        )
+    val name = draft ?: return
+    val focus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = { draft = null },
+        title = { Text(label) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { draft = it.replace('\n', ' ').replace('\r', ' ') },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                singleLine = true,
+                placeholder = { Text(default) },
+                supportingText = { Text(stringResource(R.string.home_title_hint, default)) },
+            )
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onSave(name)
+                draft = null
+            }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { draft = null }) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun ThemeModeRow(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
+    val label = stringResource(R.string.dark_mode)
+    val fontScale = LocalDensity.current.fontScale
+    val capsuleWidth = 200.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Allow for the row padding, gap and four-character title.
+        val stacked = maxWidth < capsuleWidth + 40.dp + 64.dp * fontScale
+        @Composable
+        fun Choices(modifier: Modifier = Modifier) {
+            SettingSegments(
+                labels = ThemeMode.entries.map { it.label },
+                selected = mode.ordinal,
+                modifier = modifier.width(capsuleWidth),
+                weights = listOf(3f, 2f, 2f),
+                onSelect = { onModeChange(ThemeMode.entries[it]) },
+            )
+        }
+        if (stacked) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+                Choices(Modifier.align(Alignment.End))
+            }
+        } else {
+            SettingControlRow(label) { Choices() }
+        }
     }
-    if (editingColor) {
-        ColorPickerDialog(
-            title = R.string.choose_theme_color,
-            initialColor = appearance.customColor,
-            onConfirm = {
-                onColorChange(it)
-                editingColor = false
-            },
-            onDismiss = { editingColor = false },
-        )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingSegments(
+    labels: List<Int>,
+    selected: Int,
+    modifier: Modifier,
+    enabled: Boolean = true,
+    weights: List<Float>? = null,
+    onSelect: (Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    SingleChoiceSegmentedButtonRow(modifier) {
+        labels.forEachIndexed { index, label ->
+            SegmentedButton(
+                selected = selected == index,
+                onClick = { onSelect(index) },
+                modifier = if (weights != null) Modifier.weight(weights[index]) else Modifier,
+                enabled = enabled,
+                shape = SegmentedButtonDefaults.itemShape(index, labels.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = colors.primaryContainer,
+                    activeContentColor = colors.onPrimaryContainer,
+                    inactiveContainerColor = Color.Transparent,
+                    inactiveContentColor = colors.primary,
+                ),
+                icon = {},
+            ) {
+                // Equal space per character keeps the shorter labels from shrinking first.
+                val space = if (weights != null) Modifier.requiredWidth(18.dp * stringResource(label).length) else Modifier
+                Box(space, contentAlignment = Alignment.Center) { OptionLabel(label) }
+            }
+        }
     }
+}
+
+@Composable
+internal fun ExampleAnniversaryCard(today: LocalDate) {
+    val example = AnniversaryCardData(
+        id = 0L,
+        name = stringResource(R.string.theme_preview_event),
+        date = today.plusDays(64),
+        tag = stringResource(R.string.theme_preview_tag),
+    )
+    AnniversaryCard(example, today)
 }
 
 @Composable
@@ -287,14 +384,15 @@ private val ThemeMode.label: Int
         ThemeMode.Dark -> R.string.dark_mode_on
     }
 
+internal val LocalAppIcon = staticCompositionLocalOf<Bitmap?> { null }
+
 @Composable
-internal fun AppIcon(modifier: Modifier = Modifier) {
+internal fun AppIcon(modifier: Modifier = Modifier, custom: Bitmap? = LocalAppIcon.current) {
     val context = LocalContext.current
-    val icon = remember(context) {
-        context.applicationInfo.loadIcon(context.packageManager).toBitmap(width = 192, height = 192)
-            .asImageBitmap()
+    val icon = remember(context, custom) {
+        (custom ?: context.applicationInfo.loadIcon(context.packageManager).toBitmap(512, 512)).asImageBitmap()
     }
-    Image(icon, contentDescription = null, modifier = modifier)
+    Image(icon, contentDescription = null, modifier = modifier.clip(RoundedCornerShape(25)))
 }
 
 @Composable
@@ -315,7 +413,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
     }
 
     SettingsLayout(R.string.about, onBack) {
-        AppIcon(Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)))
+        AppIcon(Modifier.size(96.dp))
         Text(stringResource(R.string.about_app_name), style = MaterialTheme.typography.headlineSmall)
         Text(
             stringResource(R.string.app_version, version),
@@ -414,11 +512,13 @@ internal fun SettingsLayout(
     @StringRes title: Int,
     onBack: () -> Unit,
     backEnabled: Boolean = true,
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Scaffold(
         containerColor = colors.background,
+        bottomBar = bottomBar,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(title)) },
@@ -514,7 +614,7 @@ private fun SettingRow(
 }
 
 @Composable
-private fun SettingsCard(content: @Composable () -> Unit) {
+internal fun SettingsCard(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
@@ -555,7 +655,6 @@ internal fun SettingsItem(
         }
         if (selectedValue == null) {
             SettingsItemLabel(label, labelColor, Modifier.weight(1f), singleLineLabel)
-            trailing()
         } else {
             BoxWithConstraints(Modifier.weight(1f)) {
                 val labelMaxWidth = maxWidth * 0.7f
@@ -587,6 +686,7 @@ internal fun SettingsItem(
                 }
             }
         }
+        trailing()
     }
 }
 
@@ -600,4 +700,26 @@ private fun SettingsItemLabel(label: String, color: Color, modifier: Modifier, s
         maxLines = if (singleLine) 1 else Int.MAX_VALUE,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+@Composable
+internal fun SettingsToggle(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    SettingControlRow(
+        label,
+        Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+    ) {
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+@Composable
+internal fun SettingControlRow(label: String, modifier: Modifier = Modifier, control: @Composable () -> Unit) {
+    Row(
+        modifier = modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        control()
+    }
 }

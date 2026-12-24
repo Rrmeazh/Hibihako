@@ -12,12 +12,16 @@ import io.hibihako.app.data.AnniversaryBackup
 import io.hibihako.app.data.AnniversaryDatabase
 import io.hibihako.app.data.AnniversaryRepository
 import io.hibihako.app.data.AnniversaryStyle
+import io.hibihako.app.data.AppFontStore
+import io.hibihako.app.data.AppFonts
+import io.hibihako.app.data.AppIconStore
 import io.hibihako.app.data.AppPreferences
 import io.hibihako.app.data.Appearance
 import io.hibihako.app.data.BackgroundImage
 import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.BackgroundPhotoStore
 import io.hibihako.app.data.DuplicateTagNameException
+import io.hibihako.app.data.FontSelection
 import io.hibihako.app.data.HistoryOnThisDay
 import io.hibihako.app.data.HistorySource
 import io.hibihako.app.data.HomeView
@@ -79,6 +83,25 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val tags = repository.tags.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val iconStore = AppIconStore(application)
+
+    init {
+        viewModelScope.launch { iconStore.load() }
+    }
+
+    val fontStore = AppFontStore(application)
+    val fonts = preferences.fonts.distinctUntilChanged().map { selection ->
+        try {
+            fontStore.load(selection)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w("Hibihako", "Could not load saved fonts", error)
+            AppFonts(FontSelection(), null)
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val defaultStyle = preferences.defaultStyle.stateIn(viewModelScope, SharingStarted.Eagerly, AnniversaryStyle())
     val exportResolution = preferences.exportResolution
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), defaultExportResolution)
     val appearance = preferences.appearance
@@ -196,11 +219,19 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
             }
         }
 
+    suspend fun saveFonts(selection: FontSelection) = withContext(NonCancellable) {
+        fontStore.save(selection, preferences)
+    }
+
+    fun setDefaultStyle(style: AnniversaryStyle) = savePreference { preferences.setDefaultStyle(style) }
+
     fun setExportResolution(value: Int) = savePreference { preferences.setExportResolution(value) }
 
     fun setHistorySource(source: HistorySource) = savePreference { preferences.setHistorySource(source) }
 
     fun setHomeView(view: HomeView) = savePreference { preferences.setHomeView(view) }
+
+    fun setHomeTitle(title: String) = savePreference { preferences.setHomeTitle(title) }
 
     suspend fun historyOn(source: HistorySource, date: LocalDate) = history.load(source, date)
 
@@ -250,7 +281,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     }
 
     fun save(id: Long?, name: String, date: LocalDate, tag: String?) {
-        changeAnniversary(EditStatus.Saved) { repository.save(id, name, date, tag) }
+        changeAnniversary(EditStatus.Saved) { repository.save(id, name, date, tag, defaultStyle.value) }
     }
 
     fun delete(id: Long) {

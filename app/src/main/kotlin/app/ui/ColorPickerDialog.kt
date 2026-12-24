@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +70,37 @@ private val wheelColors = listOf(
 private val saturationColors = listOf(Color.White, Color.White.copy(alpha = 0f))
 private val wheelThumbRadius = 9.dp
 
+internal class ColorPickerState(initialHsv: FloatArray, initialHex: String) {
+    var hsv by mutableStateOf(initialHsv)
+        private set
+    var hex by mutableStateOf(initialHex)
+        private set
+    val color get() = parseHexColor(hex)
+    val shownColor get() = color ?: AndroidColor.HSVToColor(hsv)
+
+    fun setHexValue(value: String) {
+        hex = value
+        color?.let { hsv = colorHsv(it) }
+    }
+
+    fun updateColor(value: FloatArray) {
+        hsv = value
+        hex = formatHexColor(AndroidColor.HSVToColor(value))
+    }
+
+    companion object {
+        val saver = listSaver<ColorPickerState, Any>(
+            save = { listOf(it.hsv, it.hex) },
+            restore = { ColorPickerState(it[0] as FloatArray, it[1] as String) },
+        )
+    }
+}
+
+@Composable
+internal fun rememberColorPicker(initialColor: Int) = rememberSaveable(saver = ColorPickerState.saver) {
+    ColorPickerState(colorHsv(initialColor), formatHexColor(initialColor))
+}
+
 @Composable
 internal fun ColorPickerDialog(
     @StringRes title: Int,
@@ -77,17 +109,7 @@ internal fun ColorPickerDialog(
     onDismiss: () -> Unit,
     extraControls: @Composable () -> Unit = {},
 ) {
-    var hsv by rememberSaveable { mutableStateOf(colorHsv(initialColor)) }
-    var hex by rememberSaveable { mutableStateOf(formatHexColor(initialColor)) }
-    val parsedColor = parseHexColor(hex)
-    val invalid = hex.isNotBlank() && parsedColor == null
-    val shownColor = parsedColor ?: AndroidColor.HSVToColor(hsv)
-
-    fun updateColor(newHsv: FloatArray) {
-        hsv = newHsv
-        hex = formatHexColor(AndroidColor.HSVToColor(newHsv))
-    }
-
+    val picker = rememberColorPicker(initialColor)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
@@ -96,54 +118,12 @@ internal fun ColorPickerDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
-                    value = hex,
-                    onValueChange = { newValue ->
-                        hex = newValue
-                        parseHexColor(newValue)?.let { hsv = colorHsv(it) }
-                    },
-                    modifier = Modifier.fillMaxWidth().showKeyboardOnTextTap(),
-                    label = { Text(stringResource(R.string.theme_color_hex)) },
-                    leadingIcon = {
-                        Box(
-                            Modifier.size(24.dp).background(Color(shownColor), CircleShape)
-                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Characters,
-                        autoCorrectEnabled = false,
-                        keyboardType = KeyboardType.Ascii,
-                        imeAction = ImeAction.Done,
-                    ),
-                    singleLine = true,
-                    isError = invalid,
-                    supportingText = if (invalid) {
-                        { Text(stringResource(R.string.background_color_invalid)) }
-                    } else null,
-                )
-                ColorWheel(
-                    hue = hsv[0],
-                    saturation = hsv[1],
-                    selectedColor = Color(shownColor),
-                    modifier = Modifier.size(228.dp).align(Alignment.CenterHorizontally),
-                    onChange = { hue, saturation -> updateColor(floatArrayOf(hue, saturation, hsv[2])) },
-                )
-                Column {
-                    Text(
-                        stringResource(R.string.theme_color_brightness, (hsv[2] * 100).roundToInt()),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Slider(
-                        value = hsv[2],
-                        onValueChange = { brightness -> updateColor(floatArrayOf(hsv[0], hsv[1], brightness)) },
-                    )
-                }
+                ColorPickerControls(picker)
                 extraControls()
             }
         },
         confirmButton = {
-            TextButton(enabled = parsedColor != null, onClick = { parsedColor?.let(onConfirm) }) {
+            TextButton(enabled = picker.color != null, onClick = { picker.color?.let(onConfirm) }) {
                 Text(stringResource(R.string.confirm))
             }
         },
@@ -151,6 +131,55 @@ internal fun ColorPickerDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
+}
+
+@Composable
+internal fun ColorPickerControls(picker: ColorPickerState) {
+    val hsv = picker.hsv
+    val invalid = picker.hex.isNotBlank() && picker.color == null
+    val shownColor = picker.shownColor
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = picker.hex,
+            onValueChange = picker::setHexValue,
+            modifier = Modifier.fillMaxWidth().showKeyboardOnTextTap(),
+            label = { Text(stringResource(R.string.theme_color_hex)) },
+            leadingIcon = {
+                Box(
+                    Modifier.size(24.dp).background(Color(shownColor), CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                )
+            },
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Ascii,
+                imeAction = ImeAction.Done,
+            ),
+            singleLine = true,
+            isError = invalid,
+            supportingText = if (invalid) {
+                { Text(stringResource(R.string.background_color_invalid)) }
+            } else null,
+        )
+        ColorWheel(
+            hue = hsv[0],
+            saturation = hsv[1],
+            selectedColor = Color(shownColor),
+            modifier = Modifier.size(228.dp).align(Alignment.CenterHorizontally),
+            onChange = { hue, saturation -> picker.updateColor(floatArrayOf(hue, saturation, hsv[2])) },
+        )
+        Column {
+            Text(
+                stringResource(R.string.theme_color_brightness, (hsv[2] * 100).roundToInt()),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Slider(
+                value = hsv[2],
+                onValueChange = { brightness -> picker.updateColor(floatArrayOf(hsv[0], hsv[1], brightness)) },
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

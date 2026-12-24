@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -81,6 +82,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.hibihako.app.R
 import io.hibihako.app.data.AnniversaryStyle
+import io.hibihako.app.data.AppFonts
 import io.hibihako.app.data.Appearance
 import io.hibihako.app.data.HomeView
 import java.time.LocalDate
@@ -141,12 +143,13 @@ private fun rememberCalendarDate(): LocalDate {
 }
 
 @Composable
-internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appearance) {
+internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appearance, fonts: AppFonts?) {
     val context = LocalContext.current
     val today = rememberCalendarDate()
     val records by viewModel.records.collectAsStateWithLifecycle()
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val editStatus by viewModel.editStatus.collectAsStateWithLifecycle()
+    val defaultStyle by viewModel.defaultStyle.collectAsStateWithLifecycle()
     val exportResolution by viewModel.exportResolution.collectAsStateWithLifecycle()
     val historySource by viewModel.historySource.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
@@ -161,6 +164,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var cardPage by rememberSaveable { mutableStateOf<CardPage?>(null) }
+    var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     var showingSearch by rememberSaveable { mutableStateOf(false) }
     var toolPage by rememberSaveable { mutableStateOf<ToolPage?>(null) }
@@ -236,11 +240,36 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             onClearStatus = viewModel::clearTagEditStatus,
             onBack = { settingsPage = SettingsPage.Main },
         )
+    } else if (settingsPage == SettingsPage.ThemeColor) {
+        ThemeColorScreen(
+            appearance = appearance,
+            today = today,
+            onColorChange = viewModel::setCustomThemeColor,
+            onWallpaperColor = viewModel::useWallpaperColor,
+            onBack = { settingsPage = SettingsPage.Main },
+        )
+    } else if (settingsPage == SettingsPage.Fonts) {
+        fonts?.let { saved ->
+            FontSettingsScreen(
+                saved = saved,
+                store = viewModel.fontStore,
+                today = today,
+                onSave = viewModel::saveFonts,
+                onBack = { settingsPage = SettingsPage.Main },
+            )
+        }
+    } else if (settingsPage == SettingsPage.AppIcon) {
+        IconSettingsScreen(
+            onSave = viewModel.iconStore::save,
+            onBack = { settingsPage = SettingsPage.Main },
+        )
     } else if (settingsPage == SettingsPage.About) {
         AboutScreen(onBack = { settingsPage = SettingsPage.Main })
     } else if (settingsPage == SettingsPage.Main) {
         SettingsScreen(
             exportResolution = exportResolution,
+            defaultStyle = defaultStyle,
+            onDefaultStyleChange = viewModel::setDefaultStyle,
             onResolutionChange = viewModel::setExportResolution,
             historySource = historySource,
             onHistorySourceChange = viewModel::setHistorySource,
@@ -250,9 +279,14 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             themeSettings = {
                 ThemeSettings(
                     appearance = appearance,
+                    expanded = appearanceExpanded,
+                    onToggle = { appearanceExpanded = !appearanceExpanded },
+                    onThemeColor = { settingsPage = SettingsPage.ThemeColor },
+                    fontName = fonts?.selection?.primary?.name,
+                    onFonts = { settingsPage = SettingsPage.Fonts },
+                    onAppIcon = { settingsPage = SettingsPage.AppIcon },
+                    onHomeTitleChange = viewModel::setHomeTitle,
                     onModeChange = viewModel::setThemeMode,
-                    onColorChange = viewModel::setCustomThemeColor,
-                    onWallpaperColor = viewModel::useWallpaperColor,
                 )
             },
             backupSettings = {
@@ -274,6 +308,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
         )
     } else if (currentId == null) {
         HomeScreen(
+            homeTitle = appearance.homeTitle ?: stringResource(R.string.home_title),
             records = records.orEmpty(),
             tags = tagNames,
             selectedTag = selectedTag,
@@ -301,7 +336,10 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             },
             onOpen = { detailId = it },
             onOpenToolPage = { toolPage = it },
-            onSettings = { settingsPage = SettingsPage.Main },
+            onSettings = {
+                appearanceExpanded = false
+                settingsPage = SettingsPage.Main
+            },
             onSearch = {
                 if (showingSearch) {
                     closeSearch()
@@ -370,6 +408,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HomeScreen(
+    homeTitle: String,
     records: List<AnniversaryCardData>,
     tags: List<String>,
     selectedTag: String?,
@@ -417,7 +456,7 @@ internal fun HomeScreen(
                         ) {
                             AppIcon(Modifier.size(32.dp))
                             Text(
-                                text = stringResource(R.string.home_title),
+                                text = homeTitle,
                                 fontWeight = FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -646,20 +685,20 @@ private fun TagSelector(
 }
 
 @Composable
-internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onClick: () -> Unit) {
+internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onClick: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val eventLineHeight = 20.sp
     val distance = record.daysFrom(today)
     Surface(
-        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = (if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(

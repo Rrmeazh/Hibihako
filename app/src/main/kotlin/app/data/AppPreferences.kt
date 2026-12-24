@@ -2,6 +2,7 @@ package io.hibihako.app.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -27,21 +28,65 @@ internal data class Appearance(
     val mode: ThemeMode = ThemeMode.System,
     val colorSource: ThemeColorSource = defaultThemeColorSource,
     val customColor: Int = defaultThemeColor,
+    val homeTitle: String? = null,
 )
 
 internal class AppPreferences(context: Context) {
     private val store = context.applicationContext.appPreferences
+    private val primaryFontKey = stringPreferencesKey("primary_font")
+    private val fallbackFontKey = stringPreferencesKey("fallback_font")
+    private val roundedKey = booleanPreferencesKey("detail_rounded_countdown")
+    private val showTagKey = booleanPreferencesKey("detail_show_tag")
+    private val showBrandKey = booleanPreferencesKey("detail_show_brand")
     private val exportResolutionKey = intPreferencesKey("export_resolution")
     private val themeModeKey = stringPreferencesKey("theme_mode")
     private val themeColorKey = stringPreferencesKey("theme_color")
     private val customThemeColorKey = intPreferencesKey("custom_theme_color")
     private val historySourceKey = stringPreferencesKey("history_source")
     private val homeViewKey = stringPreferencesKey("home_view")
+    private val homeTitleKey = stringPreferencesKey("home_title")
 
     private val preferences = store.data
         .catch { error ->
             if (error is IOException) emit(emptyPreferences()) else throw error
         }
+
+    val fonts = preferences.map { values ->
+        fun readFont(key: Preferences.Key<String>): FontFile? {
+            val value = values[key] ?: return null
+            val id = value.substringBefore('/')
+            if (!id.startsWith("font") || id == value) return null
+            return FontFile(id, value.substringAfter('/'))
+        }
+        FontSelection(readFont(primaryFontKey), readFont(fallbackFontKey))
+    }
+
+    suspend fun setFonts(selection: FontSelection) {
+        store.edit { values ->
+            fun writeFont(key: Preferences.Key<String>, font: FontFile?) {
+                if (font == null) values.remove(key) else values[key] = "${font.id}/${font.name}"
+            }
+            writeFont(primaryFontKey, selection.primary)
+            writeFont(fallbackFontKey, selection.fallback)
+        }
+    }
+
+    val defaultStyle = preferences.map { values ->
+        val defaults = AnniversaryStyle()
+        AnniversaryStyle(
+            roundedCountdown = values[roundedKey] ?: defaults.roundedCountdown,
+            showTag = values[showTagKey] ?: defaults.showTag,
+            showBrand = values[showBrandKey] ?: defaults.showBrand,
+        )
+    }
+
+    suspend fun setDefaultStyle(style: AnniversaryStyle) {
+        store.edit {
+            it[roundedKey] = style.roundedCountdown
+            it[showTagKey] = style.showTag
+            it[showBrandKey] = style.showBrand
+        }
+    }
 
     val exportResolution = preferences.map { it[exportResolutionKey] ?: defaultExportResolution }
     val homeView = preferences.map { values ->
@@ -59,6 +104,7 @@ internal class AppPreferences(context: Context) {
                 else -> ThemeColorSource.Custom
             },
             customColor = values.readCustomThemeColor(),
+            homeTitle = values[homeTitleKey],
         )
     }
 
@@ -73,6 +119,13 @@ internal class AppPreferences(context: Context) {
 
     suspend fun setHomeView(view: HomeView) {
         store.edit { it[homeViewKey] = view.name }
+    }
+
+    suspend fun setHomeTitle(title: String) {
+        store.edit { values ->
+            val name = title.trim()
+            if (name.isEmpty()) values.remove(homeTitleKey) else values[homeTitleKey] = name
+        }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
