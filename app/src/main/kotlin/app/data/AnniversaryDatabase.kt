@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -28,6 +29,12 @@ internal data class TagEntity(
 
 internal class DuplicateTagNameException : IllegalArgumentException("A tag with this name already exists")
 
+internal data class AnniversaryStyle(
+    @ColumnInfo(defaultValue = "0") val roundedCountdown: Boolean = false,
+    @ColumnInfo(defaultValue = "1") val showTag: Boolean = true,
+    @ColumnInfo(defaultValue = "1") val showBrand: Boolean = true,
+)
+
 @Entity(
     tableName = "anniversaries",
     foreignKeys = [
@@ -47,6 +54,7 @@ internal data class AnniversaryEntity(
     val backgroundColor: Int? = null,
     val backgroundPhoto: ByteArray? = null,
     @ColumnInfo(defaultValue = "''") val note: String = "",
+    @Embedded val style: AnniversaryStyle = AnniversaryStyle(),
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
 )
 
@@ -58,6 +66,7 @@ internal data class StoredAnniversary(
     val backgroundColor: Int?,
     val hasBackgroundPhoto: Boolean,
     val note: String,
+    @Embedded val style: AnniversaryStyle,
 )
 
 @Dao
@@ -87,7 +96,7 @@ internal interface AnniversaryDao {
         """
         SELECT anniversaries.id, anniversaries.name, anniversaries.epochDay, tags.name AS tag,
             anniversaries.backgroundColor, (anniversaries.backgroundPhoto IS NOT NULL) AS hasBackgroundPhoto,
-            anniversaries.note
+            anniversaries.note, anniversaries.roundedCountdown, anniversaries.showTag, anniversaries.showBrand
         FROM anniversaries LEFT JOIN tags ON tags.id = anniversaries.tagId
         ORDER BY anniversaries.epochDay DESC, anniversaries.id ASC
         """,
@@ -105,6 +114,9 @@ internal interface AnniversaryDao {
 
     @Query("UPDATE anniversaries SET backgroundColor = :color, backgroundPhoto = :photo WHERE id = :id")
     suspend fun setBackground(id: Long, color: Int?, photo: ByteArray?): Int
+
+    @Query("UPDATE anniversaries SET roundedCountdown = :rounded, showTag = :showTag, showBrand = :showBrand WHERE id = :id")
+    suspend fun setStyle(id: Long, rounded: Boolean, showTag: Boolean, showBrand: Boolean): Int
 
     @Query("UPDATE anniversaries SET note = :note WHERE id = :id")
     suspend fun setNote(id: Long, note: String): Int
@@ -131,7 +143,7 @@ internal interface AnniversaryDao {
     suspend fun deleteAnniversary(id: Long)
 }
 
-@Database(entities = [AnniversaryEntity::class, TagEntity::class], version = 2)
+@Database(entities = [AnniversaryEntity::class, TagEntity::class], version = 3)
 internal abstract class AnniversaryDatabase : RoomDatabase() {
     abstract fun anniversaries(): AnniversaryDao
 
@@ -143,11 +155,19 @@ internal abstract class AnniversaryDatabase : RoomDatabase() {
             }
         }
 
+        private val addAnniversaryStyle = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE anniversaries ADD COLUMN roundedCountdown INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE anniversaries ADD COLUMN showTag INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE anniversaries ADD COLUMN showBrand INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         fun open(context: Context): AnniversaryDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, AnniversaryDatabase::class.java, "anniversaries.db",
             )
-                .addMigrations(addAnniversaryNote)
+                .addMigrations(addAnniversaryNote, addAnniversaryStyle)
                 .build()
                 .also { instance = it }
         }
@@ -192,7 +212,17 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
 
     fun backgroundPhoto(id: Long): Flow<ByteArray?> = dao.observeBackgroundPhoto(id)
 
-    suspend fun setBackground(id: Long, color: Int?, photo: ByteArray?): ByteArray? = database.withTransaction {
+    suspend fun saveStyle(
+        id: Long,
+        style: AnniversaryStyle,
+        replaceBackground: Boolean,
+        color: Int?,
+        photo: ByteArray?,
+    ): ByteArray? = database.withTransaction {
+        check(dao.setStyle(id, style.roundedCountdown, style.showTag, style.showBrand) == 1) {
+            "Anniversary $id no longer exists"
+        }
+        if (!replaceBackground) return@withTransaction null
         val previousPhoto = dao.getBackgroundPhoto(id)
         check(dao.setBackground(id, color, photo) == 1) { "Anniversary $id no longer exists" }
         previousPhoto

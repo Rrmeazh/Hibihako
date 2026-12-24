@@ -11,6 +11,7 @@ import io.hibihako.app.R
 import io.hibihako.app.data.AnniversaryBackup
 import io.hibihako.app.data.AnniversaryDatabase
 import io.hibihako.app.data.AnniversaryRepository
+import io.hibihako.app.data.AnniversaryStyle
 import io.hibihako.app.data.AppPreferences
 import io.hibihako.app.data.Appearance
 import io.hibihako.app.data.BackgroundImage
@@ -43,7 +44,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal enum class EditStatus { Idle, Working, Saved, Deleted, Failed }
-internal enum class BackgroundStatus { Idle, Saving, Failed }
 internal enum class TagEditStatus { Idle, Working, Completed, Duplicate, Failed }
 
 internal sealed interface BackupStatus {
@@ -72,7 +72,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
             stored.map { row ->
                 AnniversaryCardData(
                     row.id, row.name, LocalDate.ofEpochDay(row.epochDay), row.tag,
-                    row.backgroundColor, row.hasBackgroundPhoto, row.note,
+                    row.backgroundColor, row.hasBackgroundPhoto, row.note, row.style,
                 )
             }
         }
@@ -88,8 +88,6 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
 
     private val mutableEditStatus = MutableStateFlow(EditStatus.Idle)
     val editStatus = mutableEditStatus.asStateFlow()
-    private val mutableBackgroundStatus = MutableStateFlow(BackgroundStatus.Idle)
-    val backgroundStatus = mutableBackgroundStatus.asStateFlow()
     private val mutableTagEditStatus = MutableStateFlow(TagEditStatus.Idle)
     val tagEditStatus = mutableTagEditStatus.asStateFlow()
     private val mutableBackupStatus = MutableStateFlow<BackupStatus>(BackupStatus.Idle)
@@ -225,33 +223,19 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         }
     }
 
-    fun setBackgroundColor(id: Long, color: Int?) {
-        changeBackground {
+    suspend fun saveStyle(id: Long, style: AnniversaryStyle, background: AnniversaryBackground?) {
+        val photo = background?.photo?.let { BackgroundPhoto.fullSize(getApplication(), it) }
+        dataMutex.withLock {
             withContext(NonCancellable) {
-                photos.remove(repository.setBackground(id, color, null))
-            }
-        }
-    }
-
-    fun setBackgroundPhoto(id: Long, image: BackgroundImage) {
-        changeBackground {
-            val fullPhoto = BackgroundPhoto.fullSize(getApplication(), image)
-            withContext(NonCancellable) {
-                val reference = photos.write(fullPhoto)
+                val reference = photo?.let { photos.write(it) }
                 val previous = try {
-                    repository.setBackground(id, null, reference)
+                    repository.saveStyle(id, style, background != null, background?.color, reference)
                 } catch (error: Exception) {
                     photos.remove(reference)
                     throw error
                 }
                 photos.remove(previous)
             }
-        }
-    }
-
-    fun clearBackgroundError() {
-        if (mutableBackgroundStatus.value == BackgroundStatus.Failed) {
-            mutableBackgroundStatus.value = BackgroundStatus.Idle
         }
     }
 
@@ -263,22 +247,6 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     } catch (error: Exception) {
         Log.e("Hibihako", "Could not save anniversary note", error)
         false
-    }
-
-    private fun changeBackground(change: suspend () -> Unit) {
-        if (mutableBackgroundStatus.value == BackgroundStatus.Saving) return
-        mutableBackgroundStatus.value = BackgroundStatus.Saving
-        viewModelScope.launch {
-            try {
-                dataMutex.withLock { change() }
-                mutableBackgroundStatus.value = BackgroundStatus.Idle
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Log.e("Hibihako", "Could not change background", error)
-                mutableBackgroundStatus.value = BackgroundStatus.Failed
-            }
-        }
     }
 
     fun save(id: Long?, name: String, date: LocalDate, tag: String?) {

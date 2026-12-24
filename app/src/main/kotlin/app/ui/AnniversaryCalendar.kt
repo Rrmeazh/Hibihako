@@ -46,6 +46,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.materialkolor.hct.Hct
+import com.materialkolor.ktx.toColor
+import com.materialkolor.ktx.toHct
 import io.hibihako.app.R
 import java.io.Serializable
 import java.time.DayOfWeek
@@ -59,7 +62,6 @@ internal data class CalendarSelection(val month: YearMonth, val day: Int? = null
 @Composable
 internal fun AnniversaryCalendar(
     records: List<AnniversaryCardData>,
-    allRecords: List<AnniversaryCardData>,
     today: LocalDate,
     selection: CalendarSelection?,
     onSelect: (CalendarSelection) -> Unit,
@@ -67,15 +69,6 @@ internal fun AnniversaryCalendar(
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    // Assign hues across the whole collection so filtering never changes a year's color.
-    val yearColors = remember(allRecords, dark) {
-        val years = allRecords.map { it.date.year }.distinct().sortedDescending()
-        years.mapIndexed { index, year ->
-            val hue = ((210 + index * 137.508) % 360).toFloat()
-            year to Color.hsl(hue, 0.70f, if (dark) 0.70f else 0.40f)
-        }.toMap()
-    }
     val month = selection?.month ?: YearMonth.from(today)
     // The displayed year determines the grid, while events span all years.
     val byMonth = remember(records) { records.groupBy { it.date.month } }
@@ -93,7 +86,6 @@ internal fun AnniversaryCalendar(
                 dayHeight = (maxHeight * 0.06f).coerceIn(36.dp, 40.dp),
                 today = today,
                 byDay = byDay,
-                yearColors = yearColors,
                 selectedDay = selectedDay,
                 onSelect = {
                     listState.requestScrollToItem(0)
@@ -133,7 +125,6 @@ private fun MonthPanel(
     dayHeight: Dp,
     today: LocalDate,
     byDay: Map<Int, List<AnniversaryCardData>>,
-    yearColors: Map<Int, Color>,
     selectedDay: Int?,
     onSelect: (CalendarSelection) -> Unit,
     modifier: Modifier = Modifier,
@@ -143,6 +134,15 @@ private fun MonthPanel(
         byDay.mapValues { (_, events) -> events.map { it.date.year }.distinct() }
     }
     val years = remember(yearsByDay) { yearsByDay.values.flatten().distinct().sortedDescending() }
+    val dark = colors.surface.luminance() < 0.5f
+    val yearColors = remember(years, colors.primary, dark) {
+        val baseHue = colors.primary.toHct().hue
+        years.associateWith { year ->
+            // Anchor the golden-angle rotation to a fixed year so new events never shift other colors.
+            val hue = baseHue + (year - 2000) * 137.507764
+            Hct.from(hue, if (dark) 48.0 else 56.0, if (dark) 76.0 else 44.0).toColor()
+        }
+    }
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(22.dp),
@@ -264,7 +264,7 @@ private fun CalendarDay(
             )
         }
         FlowRow(
-            modifier = Modifier.heightIn(min = 8.dp).fillMaxWidth().padding(horizontal = 3.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 8.dp).padding(start = 3.dp, end = 3.dp, top = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {

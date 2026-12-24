@@ -1,5 +1,6 @@
 package io.hibihako.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
@@ -11,14 +12,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,7 +39,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -46,7 +55,6 @@ import io.hibihako.app.R
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeParseException
 import kotlin.math.abs
 
 private val DefaultDateWheelYears = 1900..2100
@@ -67,14 +75,53 @@ private val DayWheelCycleSaver = listSaver<DayWheelCycle, Int>(
     restore = { DayWheelCycle(it[0], it[1]) },
 )
 
-internal fun parseIsoDate(input: String): LocalDate? = try {
-    LocalDate.parse(input.trim())
-} catch (_: DateTimeParseException) {
-    null
+@Composable
+internal fun DateField(
+    @StringRes label: Int,
+    date: LocalDate,
+    enabled: Boolean = true,
+    grouped: Boolean = false,
+    onSelect: (LocalDate) -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val fieldName = stringResource(label)
+    val value = date.format(anniversaryDateFormatter)
+    var choosingDate by rememberSaveable { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = {
+            focusManager.clearFocus()
+            keyboard?.hide()
+            choosingDate = true
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (grouped) 56.dp else 0.dp)
+            .semantics { contentDescription = "$fieldName $value" },
+        enabled = enabled,
+        shape = if (grouped) RectangleShape else CircleShape,
+        border = if (grouped) null else ButtonDefaults.outlinedButtonBorder(enabled),
+        contentPadding = if (grouped) PaddingValues(horizontal = 16.dp) else ButtonDefaults.ContentPadding,
+    ) {
+        if (grouped) {
+            Text(fieldName, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
+            Text(value, Modifier.weight(1f).padding(start = 8.dp), textAlign = TextAlign.End)
+        } else {
+            Text(value, textAlign = TextAlign.Center)
+        }
+    }
+    if (choosingDate) {
+        DateSelectionDialog(
+            date = date,
+            onSelect = {
+                onSelect(it)
+                choosingDate = false
+            },
+            onDismiss = { choosingDate = false },
+        )
+    }
 }
 
 @Composable
-internal fun DateSelectionDialog(date: LocalDate, onSelect: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+private fun DateSelectionDialog(date: LocalDate, onSelect: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     val years = minOf(date.year, DefaultDateWheelYears.first)..maxOf(date.year, DefaultDateWheelYears.last)
     val year = rememberLazyListState(date.year - years.first)
     val month = rememberLazyListState(LoopStartIndex + date.monthValue - 1)

@@ -1,7 +1,6 @@
 package io.hibihako.app.ui
 
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.util.Log
@@ -10,43 +9,50 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,26 +60,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.hibihako.app.R
+import io.hibihako.app.data.AnniversaryStyle
 import io.hibihako.app.data.BackgroundImage
 import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.ShareImageExporter
 import io.hibihako.app.data.SquarePhotoCrop
 import java.time.LocalDate
-import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private data class PreviewPhoto(val uri: String, val crop: SquarePhotoCrop, val image: BackgroundImage?)
-private data class RenderedImage(val options: AnniversaryShareImage, val bitmap: Bitmap?)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,14 +91,17 @@ internal fun AnniversaryShareScreen(
     background: AnniversaryBackground,
     backgroundPhotoFailed: Boolean,
     defaultResolution: Int,
+    onSaveStyle: (suspend (AnniversaryStyle, AnniversaryBackground?) -> Unit)?,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val application = context.applicationContext
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    var showTag by rememberSaveable { mutableStateOf(true) }
-    var showBrand by rememberSaveable { mutableStateOf(true) }
+    val editingStyle = onSaveStyle != null
+    var rounded by rememberSaveable { mutableStateOf(record.style.roundedCountdown) }
+    var showTag by rememberSaveable { mutableStateOf(record.style.showTag) }
+    var showBrand by rememberSaveable { mutableStateOf(record.style.showBrand) }
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
     var overrideBackground by rememberSaveable { mutableStateOf(false) }
     var customColor by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -152,43 +163,21 @@ internal fun AnniversaryShareScreen(
         backgroundPhotoFailed
     }
 
-    val distance = record.daysFrom(today)
-    val direction = if (distance == 0L) null else {
-        stringResource(if (distance > 0) R.string.date_future else R.string.date_past)
-    }
-    val options = AnniversaryShareImage(
-        title = if (direction == null) record.name else "${record.name} $direction",
-        countdown = if (distance == 0L) stringResource(R.string.date_today) else abs(distance).toString(),
-        date = record.date.format(anniversaryDateFormatter),
-        tag = if (showTag) record.tag ?: stringResource(R.string.untagged) else null,
-        brandName = if (showBrand) stringResource(R.string.app_name) else null,
-        background = shareBackground,
-        surfaceColor = colors.surface.toArgb(),
-        textColor = colors.onSurface.toArgb(),
-        panelColor = (if (distance >= 0) colors.primaryContainer else colors.secondaryContainer).toArgb(),
-        panelTextColor = (if (distance >= 0) colors.onPrimaryContainer else colors.onSecondaryContainer).toArgb(),
-    )
+    val style = AnniversaryStyle(rounded, showTag, showBrand)
+    val options = anniversaryCardOptions(record, today, shareBackground, style)
     val exportResolution = maxOf(defaultResolution, shareBackground.photo?.pixelSize ?: 0)
-    val rendered by produceState<RenderedImage?>(null, options, loadingPhoto, exportResolution) {
-        if (loadingPhoto) return@produceState
-        val bitmap = try {
-            withContext(Dispatchers.Default) { renderSharePreview(application, options, exportResolution) }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Log.e("Hibihako", "Could not render share image", error)
-            null
-        }
-        value = RenderedImage(options, bitmap)
-    }
-    val currentImage = rendered?.takeIf { !loadingPhoto && it.options == options }
-    val preview = currentImage?.bitmap
+    val invalidPhoto = overrideBackground && photoFailed
+    val ready = !loadingPhoto && !invalidPhoto
     val busy = exporting || waitingForDocument || documentUri != null
     BackHandler(enabled = busy) {}
 
-    LaunchedEffect(documentUri, preview) {
+    LaunchedEffect(documentUri, loadingPhoto) {
         val uri = documentUri ?: return@LaunchedEffect
-        if (preview == null) return@LaunchedEffect
+        if (loadingPhoto) return@LaunchedEffect
+        if (invalidPhoto) {
+            documentUri = null
+            return@LaunchedEffect
+        }
         try {
             val bitmap = renderShareExport(application, options, exportResolution)
             ShareImageExporter.saveToDocument(application, Uri.parse(uri), bitmap)
@@ -207,7 +196,7 @@ internal fun AnniversaryShareScreen(
         containerColor = colors.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.share_image)) },
+                title = { Text(stringResource(if (editingStyle) R.string.change_style else R.string.share_image)) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
                 navigationIcon = {
                     IconButton(onClick = onBack, enabled = !busy) {
@@ -228,9 +217,12 @@ internal fun AnniversaryShareScreen(
                     ) {
                         OutlinedButton(
                             modifier = Modifier.weight(1f),
-                            enabled = preview != null && !busy,
+                            enabled = !busy && (editingStyle || ready),
                             onClick = {
-                                if (preview == null) return@OutlinedButton
+                                if (editingStyle) {
+                                    onBack()
+                                    return@OutlinedButton
+                                }
                                 exporting = true
                                 scope.launch {
                                     try {
@@ -247,13 +239,27 @@ internal fun AnniversaryShareScreen(
                                     }
                                 }
                             },
-                        ) { Text(stringResource(R.string.share)) }
+                        ) { Text(stringResource(if (editingStyle) R.string.cancel else R.string.share)) }
                         Button(
                             modifier = Modifier.weight(1f),
-                            enabled = preview != null && !busy,
+                            enabled = ready && !busy,
                             onClick = {
-                                if (preview == null) return@Button
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                if (onSaveStyle != null) {
+                                    exporting = true
+                                    scope.launch {
+                                        try {
+                                            onSaveStyle(style, shareBackground.takeIf { overrideBackground })
+                                            onBack()
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (error: Exception) {
+                                            Log.e("Hibihako", "Could not save style", error)
+                                            Toast.makeText(context, R.string.save_failed, Toast.LENGTH_SHORT).show()
+                                        } finally {
+                                            exporting = false
+                                        }
+                                    }
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                     exporting = true
                                     scope.launch {
                                         try {
@@ -274,75 +280,82 @@ internal fun AnniversaryShareScreen(
                                     createDocument.launch(ShareImageExporter.fileName())
                                 }
                             },
-                        ) { Text(stringResource(R.string.save_as_image)) }
+                        ) { Text(stringResource(if (editingStyle) R.string.save else R.string.save_as_image)) }
                     }
                 }
             }
         },
     ) { insets ->
-        Column(
+        Layout(
             modifier = Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            val previewModifier = Modifier.widthIn(max = 300.dp).fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(16.dp))
-            if (preview != null) {
-                Image(
-                    bitmap = preview.asImageBitmap(),
-                    contentDescription = stringResource(R.string.share_preview),
-                    modifier = previewModifier,
+            content = {
+                val shape = RoundedCornerShape(16.dp)
+                val settingsBorder = BorderStroke(1.dp, colors.outlineVariant)
+                val previewBorder = if (editingStyle) settingsBorder else {
+                    BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.38f).compositeOver(colors.background))
+                }
+                AnniversaryCardPreview(
+                    options = options,
+                    loadingPhoto = loadingPhoto,
+                    description = stringResource(if (editingStyle) R.string.style_preview else R.string.share_preview),
+                    modifier = Modifier.border(previewBorder, shape).clip(shape),
                 )
-            } else {
-                Surface(modifier = previewModifier, color = colors.surface) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (currentImage == null) CircularProgressIndicator()
-                        else Text(stringResource(R.string.image_preview_failed))
-                    }
-                }
-            }
-            Text(
-                stringResource(R.string.export_resolution_value, exportResolution),
-                color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium,
-            )
-            if (photoFailed) {
-                Text(stringResource(R.string.background_unavailable), color = colors.onSurfaceVariant)
-            }
-            Column(
-                modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ShareSettingSurface {
-                    Row(
-                        modifier = Modifier.padding(start = 16.dp, end = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                Column(
+                    modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    if (!editingStyle) {
                         Text(
-                            stringResource(R.string.change_background),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyLarge,
+                            stringResource(R.string.export_resolution_value, exportResolution),
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
                         )
-                        TextButton(enabled = !busy, onClick = { showColorPicker = true }) {
-                            Text(stringResource(R.string.solid_background))
-                        }
-                        TextButton(
-                            enabled = !busy,
-                            onClick = {
-                                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            },
-                        ) {
-                            Text(stringResource(R.string.photo_background))
+                    }
+                    if (photoFailed) {
+                        Text(
+                            stringResource(if (invalidPhoto) R.string.background_failed else R.string.background_unavailable),
+                            color = if (invalidPhoto) colors.error else colors.onSurfaceVariant,
+                        )
+                    }
+                    Surface(
+                        shape = shape,
+                        color = colors.surface,
+                        border = settingsBorder,
+                    ) {
+                        Column {
+                            BackgroundActions(
+                                enabled = !busy,
+                                onColor = { showColorPicker = true },
+                                onPhoto = {
+                                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                },
+                            )
+                            HorizontalDivider()
+                            CountdownShapeRow(rounded, !busy) { rounded = it }
+                            HorizontalDivider()
+                            ShareToggle(stringResource(R.string.show_tag), showTag, !busy) { showTag = it }
+                            HorizontalDivider()
+                            ShareToggle(stringResource(R.string.show_app_brand), showBrand, !busy) { showBrand = it }
                         }
                     }
                 }
-                if (customUri != null && matchingPhoto?.image == null && matchingPhoto != null) {
-                    Text(stringResource(R.string.background_failed), color = colors.error)
-                }
-                ShareToggle(stringResource(R.string.show_tag), showTag, !busy) { showTag = it }
-                ShareToggle(stringResource(R.string.show_app_brand), showBrand, !busy) { showBrand = it }
+            },
+        ) { (preview, settings), constraints ->
+            // The scroll container preserves the viewport as minHeight. Measure controls first.
+            val controls = settings.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val gap = 14.dp.roundToPx()
+            val available = constraints.minHeight - controls.height - gap
+            val side = available.coerceIn(minOf(240.dp.roundToPx(), controls.width), controls.width)
+            val image = preview.measure(Constraints.fixed(side, side))
+            val contentHeight = side + gap + controls.height
+            val height = maxOf(constraints.minHeight, contentHeight)
+            val width = constraints.maxWidth
+            layout(width, height) {
+                val top = (height - contentHeight) / 2
+                image.placeRelative((width - side) / 2, top)
+                controls.placeRelative((width - controls.width) / 2, top + side + gap)
             }
         }
     }
@@ -376,33 +389,88 @@ internal fun AnniversaryShareScreen(
     }
 }
 
+private val optionPairModifier = Modifier.fillMaxWidth(0.66f)
+
 @Composable
-private fun ShareToggle(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    ShareSettingSurface {
-        Row(
-            Modifier.fillMaxWidth().toggleable(
-                value = checked,
-                enabled = enabled,
-                role = Role.Switch,
-                onValueChange = onChange,
-            ).padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+private fun BackgroundActions(
+    enabled: Boolean,
+    onColor: () -> Unit,
+    onPhoto: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    ShareSettingRow(stringResource(R.string.change_background)) {
+        Row(optionPairModifier) {
+            listOf(R.string.use_solid_background, R.string.use_photo_background).forEachIndexed { index, option ->
+                val isPhoto = index == 1
+                // Take the gap from the inner edges while keeping both labels centered on their columns.
+                val start = if (isPhoto) 4.dp else 0.dp
+                val end = if (isPhoto) 0.dp else 4.dp
+                OutlinedButton(
+                    onClick = if (isPhoto) onPhoto else onColor,
+                    modifier = Modifier.weight(1f).padding(start = start, end = end),
+                    enabled = enabled,
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surfaceContainer),
+                    border = BorderStroke(1.dp, colors.primary),
+                    contentPadding = PaddingValues(start = 12.dp - start, end = 12.dp - end, top = 8.dp, bottom = 8.dp),
+                ) { OptionLabel(option) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CountdownShapeRow(rounded: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    ShareSettingRow(stringResource(R.string.countdown_shape)) {
+        SingleChoiceSegmentedButtonRow(optionPairModifier) {
+            listOf(R.string.countdown_strip, R.string.countdown_rounded).forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = rounded == (index == 1),
+                    onClick = { onSelect(index == 1) },
+                    enabled = enabled,
+                    shape = SegmentedButtonDefaults.itemShape(index, count = 2),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = colors.primaryContainer,
+                        activeContentColor = colors.onPrimaryContainer,
+                        inactiveContainerColor = Color.Transparent,
+                        inactiveContentColor = colors.primary,
+                    ),
+                    icon = {},
+                ) { OptionLabel(option) }
+            }
         }
     }
 }
 
 @Composable
-private fun ShareSettingSurface(content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = colors.surface,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        content = content,
+private fun OptionLabel(@StringRes label: Int) {
+    BasicText(
+        text = stringResource(label),
+        style = MaterialTheme.typography.labelLarge.copy(color = LocalContentColor.current),
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
     )
+}
+
+@Composable
+private fun ShareToggle(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    ShareSettingRow(
+        label,
+        Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+    ) {
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+@Composable
+private fun ShareSettingRow(label: String, modifier: Modifier = Modifier, control: @Composable () -> Unit) {
+    Row(
+        modifier = modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        control()
+    }
 }

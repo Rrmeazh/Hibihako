@@ -72,6 +72,9 @@ internal class AnniversaryBackup(
                 writer.name("date").value(LocalDate.ofEpochDay(record.epochDay).toString())
                 writer.name("tagId").value(record.tagId)
                 if (record.note.isNotEmpty()) writer.name("note").value(record.note)
+                writer.name("roundedCountdown").value(record.style.roundedCountdown)
+                writer.name("showTag").value(record.style.showTag)
+                writer.name("showBrand").value(record.style.showBrand)
                 writer.name("backgroundColor").value(record.backgroundColor)
                 writer.name("backgroundPhoto")
                 val photo = record.backgroundPhoto
@@ -201,6 +204,7 @@ internal class AnniversaryBackup(
         var date: LocalDate? = null
         var tagId: Long? = null
         var note = ""
+        var style = AnniversaryStyle()
         var color: Int? = null
         var photo: File? = null
         reader.fields {
@@ -210,6 +214,9 @@ internal class AnniversaryBackup(
                 "date" -> date = LocalDate.parse(reader.readText())
                 "tagId" -> tagId = reader.readOptional { reader.readId() }
                 "note" -> note = reader.readText()
+                "roundedCountdown" -> style = style.copy(roundedCountdown = reader.nextBoolean())
+                "showTag" -> style = style.copy(showTag = reader.nextBoolean())
+                "showBrand" -> style = style.copy(showBrand = reader.nextBoolean())
                 "backgroundColor" -> color = reader.readOptional {
                     val value = reader.readInteger()
                     if (value !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) throw InvalidBackupException()
@@ -227,6 +234,7 @@ internal class AnniversaryBackup(
                 tagId = tagId,
                 backgroundColor = color,
                 note = note,
+                style = style,
                 id = id ?: throw InvalidBackupException(),
             ),
             photo,

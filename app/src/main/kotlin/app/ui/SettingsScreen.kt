@@ -9,13 +9,15 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,7 +33,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
@@ -82,6 +84,9 @@ import kotlinx.coroutines.launch
 
 internal enum class SettingsPage { Main, Tags, About }
 
+private val settingsIconSize = 22.dp
+private val settingsIconGap = 12.dp
+
 @Composable
 internal fun SettingsScreen(
     exportResolution: Int,
@@ -113,7 +118,7 @@ internal fun SettingsScreen(
             label = stringResource(R.string.history_source_setting),
             enabled = historySource != null && navigationEnabled,
             onClick = { choosingHistorySource = true },
-            leadingIcon = rememberVectorPainter(Icons.Outlined.DateRange),
+            leadingIcon = painterResource(R.drawable.ic_history),
             selectedValue = historySource?.let { stringResource(it.label) },
         )
         backupSettings()
@@ -174,14 +179,17 @@ internal fun ThemeSettings(
         SettingsItem(stringResource(R.string.dark_mode), onClick = { choosingMode = true }) {
             Text(stringResource(appearance.mode.label), color = MaterialTheme.colorScheme.primary)
         }
-        SettingsItem(stringResource(R.string.theme_color), onClick = { choosingColor = true }) {
-            val selection = if (colorSource == ThemeColorSource.Wallpaper) {
+        val wallpaper = colorSource == ThemeColorSource.Wallpaper
+        SettingsItem(
+            label = stringResource(R.string.theme_color),
+            onClick = { choosingColor = true },
+            selectedValue = if (wallpaper) {
                 stringResource(R.string.theme_color_wallpaper)
             } else {
                 formatHexColor(appearance.customColor)
-            }
-            Text(selection, color = MaterialTheme.colorScheme.primary)
-        }
+            },
+            swatch = if (wallpaper) MaterialTheme.colorScheme.primary else Color(appearance.customColor),
+        )
     }
 
     if (choosingMode) {
@@ -264,7 +272,7 @@ internal fun SettingsSection(
                 )
             }
             AnimatedVisibility(visible = expanded) {
-                Column(Modifier.fillMaxWidth().padding(start = 16.dp, bottom = 6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(start = settingsIconSize + settingsIconGap, bottom = 6.dp)) {
                     content()
                 }
             }
@@ -526,6 +534,7 @@ internal fun SettingsItem(
     leadingIcon: Painter? = null,
     singleLineLabel: Boolean = false,
     selectedValue: String? = null,
+    swatch: Color? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
@@ -534,13 +543,13 @@ internal fun SettingsItem(
         modifier = modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(settingsIconGap),
     ) {
         if (leadingIcon != null) {
             Icon(
                 painter = leadingIcon,
                 contentDescription = null,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(settingsIconSize),
                 tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.38f),
             )
         }
@@ -556,7 +565,17 @@ internal fun SettingsItem(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     SettingsItemLabel(label, labelColor, Modifier.widthIn(max = labelMaxWidth), singleLine = true)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (swatch != null) {
+                            Spacer(
+                                Modifier.size(16.dp).background(swatch, CircleShape)
+                                    .border(1.dp, colors.onSurface.copy(alpha = 0.25f), CircleShape),
+                            )
+                        }
                         Text(
                             selectedValue,
                             modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),

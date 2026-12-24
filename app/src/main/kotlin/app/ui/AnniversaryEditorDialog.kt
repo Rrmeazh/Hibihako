@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -16,7 +17,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,11 +46,9 @@ internal fun AnniversaryEditorDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(record?.name.orEmpty()) }
     var tag by rememberSaveable { mutableStateOf(record?.tag.orEmpty()) }
-    var epochDay by rememberSaveable { mutableStateOf(initialDate.toEpochDay()) }
-    var choosingDate by rememberSaveable { mutableStateOf(false) }
+    var date by rememberSaveable { mutableStateOf(initialDate) }
     var choosingTag by rememberSaveable { mutableStateOf(false) }
     var confirmingDeletion by rememberSaveable { mutableStateOf(false) }
-    val date = LocalDate.ofEpochDay(epochDay)
     val untagged = stringResource(R.string.untagged)
     val all = stringResource(R.string.all_tags)
     val tagName = tag.takeIf { it == record?.tag || it in tags } ?: tag.trim()
@@ -91,24 +89,16 @@ internal fun AnniversaryEditorDialog(
     val fields: @Composable () -> Unit = {
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
+        DateField(R.string.anniversary_date, date, enabled = editable) { date = it }
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
             label = { Text(stringResource(R.string.anniversary_name)) },
             modifier = Modifier.fillMaxWidth(),
+            shape = CircleShape,
             singleLine = true,
             enabled = editable,
         )
-        OutlinedButton(
-            onClick = {
-                focusManager.clearFocus()
-                choosingDate = true
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = editable,
-        ) {
-            Text(date.format(anniversaryDateFormatter))
-        }
         Box {
             OutlinedTextField(
                 value = tag,
@@ -116,6 +106,7 @@ internal fun AnniversaryEditorDialog(
                 label = { Text(stringResource(R.string.anniversary_tag)) },
                 placeholder = { Text(untagged) },
                 modifier = Modifier.fillMaxWidth(),
+                shape = CircleShape,
                 singleLine = true,
                 enabled = editable,
                 isError = invalidTag,
@@ -201,17 +192,6 @@ internal fun AnniversaryEditorDialog(
                 ) { fields() }
             },
             confirmButton = actions,
-        )
-    }
-
-    if (choosingDate) {
-        DateSelectionDialog(
-            date = date,
-            onSelect = {
-                epochDay = it.toEpochDay()
-                choosingDate = false
-            },
-            onDismiss = { choosingDate = false },
         )
     }
 }

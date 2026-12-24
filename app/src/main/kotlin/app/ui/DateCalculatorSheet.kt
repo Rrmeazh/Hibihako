@@ -1,18 +1,23 @@
 package io.hibihako.app.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -23,9 +28,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -49,9 +57,9 @@ private enum class DateDirection(@StringRes val label: Int) {
 @Composable
 internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     var mode by rememberSaveable { mutableStateOf(CalculationMode.Offset) }
-    var baseDate by rememberSaveable { mutableStateOf(today.toString()) }
-    var firstDate by rememberSaveable { mutableStateOf(today.toString()) }
-    var secondDate by rememberSaveable { mutableStateOf(today.toString()) }
+    var baseDate by rememberSaveable { mutableStateOf(today) }
+    var firstDate by rememberSaveable { mutableStateOf(today) }
+    var secondDate by rememberSaveable { mutableStateOf(today) }
     var direction by rememberSaveable { mutableStateOf(DateDirection.After) }
     var daysInput by rememberSaveable { mutableStateOf("") }
 
@@ -63,29 +71,39 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
         }
         when (mode) {
             CalculationMode.Offset -> {
-                val base = parseIsoDate(baseDate)
                 val days = daysInput.trim().toLongOrNull()?.takeIf { it >= 0 }
-                val result = if (base != null && days != null) {
-                    shiftDate(base, if (direction == DateDirection.Before) -days else days)
-                } else null
+                val result = days?.let { shiftDate(baseDate, if (direction == DateDirection.Before) -it else it) }
                 val error = when {
                     daysInput.isNotBlank() && days == null -> R.string.date_calculator_invalid_days
-                    base != null && days != null && result == null -> R.string.date_calculator_out_of_range
+                    days != null && result == null -> R.string.date_calculator_out_of_range
                     else -> null
                 }
 
-                CalculatorDateField(R.string.date_calculator_base_date, baseDate, base, today) { baseDate = it }
-                CalculationOptions(DateDirection.entries, direction, DateDirection::label) { direction = it }
-                OutlinedTextField(
-                    value = daysInput,
-                    onValueChange = { daysInput = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.date_calculator_days)) },
-                    isError = error != null,
-                    supportingText = if (error != null) { { Text(stringResource(error)) } } else null,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                )
+                CalculationInputs {
+                    DateField(R.string.date_calculator_base_date, baseDate, grouped = true) { baseDate = it }
+                    HorizontalDivider()
+                    DirectionRow(direction) { direction = it }
+                    HorizontalDivider()
+                    OutlinedTextField(
+                        value = daysInput,
+                        onValueChange = { daysInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        leadingIcon = { Text(stringResource(R.string.date_calculator_days), Modifier.padding(start = 16.dp)) },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
+                        placeholder = {
+                            Text(stringResource(R.string.date_calculator_enter_days), Modifier.fillMaxWidth(), textAlign = TextAlign.End)
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            errorBorderColor = Color.Transparent,
+                        ),
+                        isError = error != null,
+                        supportingText = if (error != null) { { Text(stringResource(error)) } } else null,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    )
+                }
                 if (result != null) {
                     CalculationResult(result.format(anniversaryDateFormatter))
                     Button(
@@ -100,14 +118,45 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
                 }
             }
             CalculationMode.Difference -> {
-                val first = parseIsoDate(firstDate)
-                val second = parseIsoDate(secondDate)
-                CalculatorDateField(R.string.date_calculator_first_date, firstDate, first, today) { firstDate = it }
-                CalculatorDateField(R.string.date_calculator_second_date, secondDate, second, today) { secondDate = it }
-                if (first != null && second != null) {
-                    val days = abs(ChronoUnit.DAYS.between(first, second))
-                    CalculationResult(stringResource(R.string.date_calculator_day_result, days))
+                CalculationInputs {
+                    DateField(R.string.date_calculator_first_date, firstDate, grouped = true) { firstDate = it }
+                    HorizontalDivider()
+                    DateField(R.string.date_calculator_second_date, secondDate, grouped = true) { secondDate = it }
                 }
+                val days = abs(ChronoUnit.DAYS.between(firstDate, secondDate))
+                CalculationResult(stringResource(R.string.date_calculator_day_result, days))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalculationInputs(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column { content() }
+    }
+}
+
+@Composable
+private fun DirectionRow(selected: DateDirection, onSelect: (DateDirection) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.date_calculator_direction), Modifier.weight(1f))
+        DateDirection.entries.forEach { option ->
+            Row(
+                Modifier.heightIn(min = 56.dp)
+                    .selectable(selected == option, role = Role.RadioButton) { onSelect(option) }
+                    .padding(start = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = selected == option, onClick = null)
+                Text(stringResource(option.label), Modifier.padding(start = 8.dp))
             }
         }
     }
@@ -124,49 +173,6 @@ private fun <T> CalculationOptions(options: List<T>, selected: T, label: (T) -> 
                 shape = SegmentedButtonDefaults.itemShape(index, count = options.size),
             ) { Text(stringResource(label(option)), textAlign = TextAlign.Center) }
         }
-    }
-}
-
-@Composable
-private fun CalculatorDateField(
-    @StringRes label: Int,
-    input: String,
-    parsedDate: LocalDate?,
-    today: LocalDate,
-    onChange: (String) -> Unit,
-) {
-    val focusManager = LocalFocusManager.current
-    val fieldName = stringResource(label)
-    var choosingDate by rememberSaveable { mutableStateOf(false) }
-    val invalidDate = input.isNotBlank() && parsedDate == null
-    OutlinedTextField(
-        value = input,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(fieldName) },
-        placeholder = { Text(stringResource(R.string.date_calculator_date_format)) },
-        trailingIcon = {
-            IconButton(onClick = {
-                focusManager.clearFocus()
-                choosingDate = true
-            }) {
-                Icon(Icons.Default.DateRange, contentDescription = stringResource(R.string.date_calculator_choose_date, fieldName))
-            }
-        },
-        isError = invalidDate,
-        supportingText = if (invalidDate) { { Text(stringResource(R.string.date_calculator_invalid_date)) } } else null,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-    )
-    if (choosingDate) {
-        DateSelectionDialog(
-            date = parsedDate ?: today,
-            onSelect = {
-                onChange(it.toString())
-                choosingDate = false
-            },
-            onDismiss = { choosingDate = false },
-        )
     }
 }
 
