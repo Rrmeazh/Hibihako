@@ -19,15 +19,23 @@ internal data class FontFile(val id: String, val name: String) : Serializable
 internal data class FontSelection(
     val primary: FontFile? = null,
     val fallback: FontFile? = null,
+    val bold: Boolean = false,
 ) : Serializable {
     val files get() = listOfNotNull(primary, fallback)
 }
 
-internal data class AppFonts(val selection: FontSelection, val typeface: Typeface?)
+internal data class AppFonts(val selection: FontSelection, private val base: Typeface?) {
+    // Compose and the card renderer use the same face, including Android's synthesized bold.
+    val typeface: Typeface? = when {
+        !selection.bold -> base
+        base == null -> Typeface.DEFAULT_BOLD
+        else -> Typeface.create(base, base.style or Typeface.BOLD)
+    }
+}
 
 internal class AppFontStore(context: Context) {
     private val resolver = context.contentResolver
-    private val drafts = File(context.cacheDir, "fonts")
+    private val drafts = File(context.cacheDir, AppCache.fonts)
     private val saved = File(context.filesDir, "fonts")
 
     suspend fun importFont(uri: Uri): FontFile = withContext(Dispatchers.IO) {
@@ -36,8 +44,10 @@ internal class AppFontStore(context: Context) {
         } ?: throw IOException("Missing font name")
         val extension = name.substringAfterLast('.', "").lowercase()
         require(extension == "ttf" || extension == "otf")
-        drafts.mkdirs()
-        val file = File.createTempFile("font", ".$extension", drafts)
+        val file = AppCache.createDraft {
+            drafts.mkdirs()
+            File.createTempFile("font", ".$extension", drafts)
+        }
         try {
             val input = resolver.openInputStream(uri) ?: throw IOException("Cannot open font")
             input.use {
@@ -57,6 +67,7 @@ internal class AppFontStore(context: Context) {
             FontFile(file.name, name)
         } catch (error: Exception) {
             file.delete()
+            AppCache.release(file)
             throw error
         }
     }
@@ -88,14 +99,19 @@ internal class AppFontStore(context: Context) {
         saved.mkdirs()
         for (ref in selection.files) {
             val target = File(saved, ref.id)
-            if (!target.isFile && !File(drafts, ref.id).renameTo(target)) throw IOException("Cannot save font")
+            val draft = File(drafts, ref.id)
+            if (!target.isFile && !draft.renameTo(target)) throw IOException("Cannot save font")
+            AppCache.release(draft)
         }
         preferences.setFonts(selection)
-        val active = selection.files.map { it.id }
-        saved.listFiles()?.forEach { if (it.name !in active) it.delete() }
+        removeUnused(selection)
     }
 
+    fun removeUnused(selection: FontSelection) = saved.removeUnusedFonts(selection)
+
     fun discard(ref: FontFile) {
-        File(drafts, ref.id).delete()
+        val file = File(drafts, ref.id)
+        file.delete()
+        AppCache.release(file)
     }
 }

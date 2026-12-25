@@ -22,7 +22,11 @@ internal object ShareImageExporter {
     fun fileName(): String = "Hibihako-${UUID.randomUUID().toString().take(8)}.png"
 
     suspend fun shareIntent(context: Context, image: Bitmap): Intent = withContext(Dispatchers.IO) {
-        val directory = File(context.cacheDir, "shared_images")
+        AppCache.withCacheFiles { writeShare(context, image) }
+    }
+
+    private fun writeShare(context: Context, image: Bitmap): Intent {
+        val directory = File(context.cacheDir, AppCache.shares)
         check(directory.isDirectory || directory.mkdirs()) { "Could not create share directory" }
         val expiration = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
         directory.listFiles()?.filter { it.lastModified() < expiration }?.forEach { it.delete() }
@@ -36,7 +40,7 @@ internal object ShareImageExporter {
             if (!written) file.delete()
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.share", file)
-        Intent(Intent.ACTION_SEND).apply {
+        return Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
             clipData = ClipData.newUri(context.contentResolver, file.name, uri)

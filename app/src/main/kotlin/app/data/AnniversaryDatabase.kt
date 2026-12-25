@@ -77,7 +77,8 @@ internal interface AnniversaryDao {
     @Query("SELECT * FROM anniversaries ORDER BY id")
     suspend fun getAnniversaries(): List<AnniversaryEntity>
 
-    @Query("SELECT backgroundPhoto FROM anniversaries WHERE backgroundPhoto IS NOT NULL")
+    // File references are "photo:" plus a UUID. Avoid loading legacy inline images during cleanup.
+    @Query("SELECT backgroundPhoto FROM anniversaries WHERE length(backgroundPhoto) = $photoReferenceSize")
     suspend fun getBackgroundPhotos(): List<ByteArray>
 
     @Insert
@@ -209,6 +210,8 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
     suspend fun deleteTag(id: Long) {
         dao.deleteTag(id)
     }
+
+    suspend fun backgroundPhotos(): List<ByteArray> = dao.getBackgroundPhotos()
 
     fun backgroundPhoto(id: Long): Flow<ByteArray?> = dao.observeBackgroundPhoto(id)
 

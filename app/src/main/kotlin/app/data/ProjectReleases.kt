@@ -3,13 +3,36 @@ package io.hibihako.app.data
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 private const val repository = "Rrmeazh/Hibihako"
 internal const val hibihakoProjectUrl = "https://github.com/$repository"
+internal const val latestReleaseUrl = "$hibihakoProjectUrl/releases/latest"
 private const val latestReleaseApi = "https://api.github.com/repos/$repository/releases/latest"
+
+internal data class UpdateSettings(val enabled: Boolean, val ignoredVersion: String?)
+
+internal suspend fun startupUpdate(
+    settings: UpdateSettings,
+    installedVersion: String,
+    fetchTag: suspend () -> String? = ::latestReleaseTag,
+): String? {
+    if (!settings.enabled) return null
+    val tag = try {
+        fetchTag()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        // Only a manual check should surface network or response errors.
+        return null
+    } ?: return null
+    if ((compareReleaseVersions(tag, installedVersion) ?: 0) <= 0) return null
+    if (settings.ignoredVersion?.let { compareReleaseVersions(tag, it) } == 0) return null
+    return tag
+}
 
 internal suspend fun latestReleaseTag(): String? = withContext(Dispatchers.IO) {
     val connection = (URL(latestReleaseApi).openConnection() as HttpURLConnection).apply {

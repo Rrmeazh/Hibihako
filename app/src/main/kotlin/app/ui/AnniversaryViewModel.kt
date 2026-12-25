@@ -12,6 +12,7 @@ import io.hibihako.app.data.AnniversaryBackup
 import io.hibihako.app.data.AnniversaryDatabase
 import io.hibihako.app.data.AnniversaryRepository
 import io.hibihako.app.data.AnniversaryStyle
+import io.hibihako.app.data.AppCache
 import io.hibihako.app.data.AppFontStore
 import io.hibihako.app.data.AppFonts
 import io.hibihako.app.data.AppIconStore
@@ -29,6 +30,8 @@ import io.hibihako.app.data.InvalidBackupException
 import io.hibihako.app.data.PreparedBackup
 import io.hibihako.app.data.ThemeMode
 import io.hibihako.app.data.defaultExportResolution
+import io.hibihako.app.data.latestReleaseTag
+import io.hibihako.app.data.startupUpdate
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -40,6 +43,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -67,7 +72,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     private val backup = AnniversaryBackup(application, repository, photos)
 
     private companion object {
-        // A photo must remain available while a backup reads the corresponding database snapshot.
+        // Keep file references stable across cleanup, saves, backup and restore.
         val dataMutex = Mutex()
     }
 
@@ -84,12 +89,31 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
 
     val tags = repository.tags.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val iconStore = AppIconStore(application)
+    val fontStore = AppFontStore(application)
 
-    init {
-        viewModelScope.launch { iconStore.load() }
+    val cache = AppCache(application.cacheDir, application.filesDir) {
+        application.externalCacheDirs.filterNotNull()
     }
 
-    val fontStore = AppFontStore(application)
+    init {
+        viewModelScope.launch { cache.cleanAtStartup() }
+        viewModelScope.launch { iconStore.load() }
+        cleanStoredFiles("backgrounds") { photos.removeUnused(repository.backgroundPhotos()) }
+        cleanStoredFiles("fonts") { fontStore.removeUnused(preferences.savedFonts()) }
+    }
+
+    private fun cleanStoredFiles(kind: String, clean: suspend () -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                dataMutex.withLock { clean() }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w("Hibihako", "Could not clean unused $kind", error)
+            }
+        }
+    }
+
     val fonts = preferences.fonts.distinctUntilChanged().map { selection ->
         try {
             fontStore.load(selection)
@@ -108,6 +132,39 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         .stateIn(viewModelScope, SharingStarted.Eagerly, Appearance())
     val historySource = preferences.historySource.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val homeView = preferences.homeView.stateIn(viewModelScope, SharingStarted.Eagerly, HomeView.List)
+
+    val installedVersion by lazy {
+        application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty()
+    }
+    val updateSettings = preferences.updateSettings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val pendingUpdate = MutableStateFlow<String?>(null)
+    val availableUpdate = pendingUpdate.asStateFlow()
+
+    // Read the saved preference once per launch, never on screen changes or recomposition.
+    private val startupCheck = viewModelScope.launch {
+        val settings = updateSettings.filterNotNull().first()
+        pendingUpdate.value = withContext(Dispatchers.IO) { startupUpdate(settings, installedVersion) }
+    }
+
+    fun dismissUpdate() {
+        startupCheck.cancel()
+        pendingUpdate.value = null
+    }
+
+    fun setAutoCheck(enabled: Boolean) {
+        if (!enabled) dismissUpdate()
+        savePreference { preferences.setAutoCheck(enabled) }
+    }
+
+    fun ignoreUpdate(tag: String) {
+        dismissUpdate()
+        savePreference { preferences.ignoreUpdate(tag) }
+    }
+
+    suspend fun checkForUpdates(): String? {
+        dismissUpdate()
+        return latestReleaseTag()
+    }
 
     private val mutableEditStatus = MutableStateFlow(EditStatus.Idle)
     val editStatus = mutableEditStatus.asStateFlow()
@@ -220,7 +277,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         }
 
     suspend fun saveFonts(selection: FontSelection) = withContext(NonCancellable) {
-        fontStore.save(selection, preferences)
+        dataMutex.withLock { fontStore.save(selection, preferences) }
     }
 
     fun setDefaultStyle(style: AnniversaryStyle) = savePreference { preferences.setDefaultStyle(style) }

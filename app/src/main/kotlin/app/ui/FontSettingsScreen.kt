@@ -70,6 +70,10 @@ internal fun FontSettingsScreen(
     }
     LaunchedEffect(draft) {
         if (draft == preview.selection) return@LaunchedEffect
+        if (draft.files == preview.selection.files) {
+            preview = preview.copy(selection = draft)
+            return@LaunchedEffect
+        }
         try {
             val next = store.load(draft)
             (preview.selection.files - draft.files).forEach(store::discard)
@@ -115,6 +119,12 @@ internal fun FontSettingsScreen(
                     enabled = enabled && supportsFallback && draft.primary != null,
                     onClick = { chooseFont(true) },
                 ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                SettingsToggle(
+                    label = stringResource(R.string.bold_font),
+                    checked = draft.bold,
+                    enabled = enabled,
+                    onChange = { draft = draft.copy(bold = it) },
+                )
             }
         }
     }

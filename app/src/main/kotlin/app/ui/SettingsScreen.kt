@@ -1,6 +1,7 @@
 package io.hibihako.app.ui
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -15,17 +16,15 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -36,16 +35,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -77,7 +80,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -95,7 +97,7 @@ import io.hibihako.app.data.ThemeMode
 import io.hibihako.app.data.compareReleaseVersions
 import io.hibihako.app.data.exportResolutions
 import io.hibihako.app.data.hibihakoProjectUrl
-import io.hibihako.app.data.latestReleaseTag
+import io.hibihako.app.data.latestReleaseUrl
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -117,6 +119,7 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     navigationEnabled: Boolean,
     themeSettings: @Composable () -> Unit,
+    cacheSettings: @Composable () -> Unit,
     backupSettings: @Composable () -> Unit,
 ) {
     var styleExpanded by rememberSaveable { mutableStateOf(false) }
@@ -151,6 +154,7 @@ internal fun SettingsScreen(
             selectedValue = historySource?.let { stringResource(it.label) },
         )
         backupSettings()
+        cacheSettings()
         SettingsLink(
             R.string.about,
             enabled = navigationEnabled,
@@ -267,33 +271,24 @@ private fun HomeTitleSetting(title: String?, onSave: (String) -> Unit) {
 
 @Composable
 private fun ThemeModeRow(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
-    val label = stringResource(R.string.dark_mode)
-    val fontScale = LocalDensity.current.fontScale
-    val capsuleWidth = 200.dp
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Allow for the row padding, gap and four-character title.
-        val stacked = maxWidth < capsuleWidth + 40.dp + 64.dp * fontScale
-        @Composable
-        fun Choices(modifier: Modifier = Modifier) {
-            SettingSegments(
-                labels = ThemeMode.entries.map { it.label },
-                selected = mode.ordinal,
-                modifier = modifier.width(capsuleWidth),
-                weights = listOf(3f, 2f, 2f),
-                onSelect = { onModeChange(ThemeMode.entries[it]) },
-            )
-        }
-        if (stacked) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(label, style = MaterialTheme.typography.bodyLarge)
-                Choices(Modifier.align(Alignment.End))
-            }
-        } else {
-            SettingControlRow(label) { Choices() }
-        }
+    var choosingMode by rememberSaveable { mutableStateOf(false) }
+    SettingsItem(
+        label = stringResource(R.string.dark_mode),
+        selectedValue = stringResource(mode.label),
+        onClick = { choosingMode = true },
+    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
+    if (choosingMode) {
+        SettingsChoices(
+            title = R.string.dark_mode,
+            options = ThemeMode.entries,
+            selected = mode,
+            label = { stringResource(it.label) },
+            onSelect = {
+                choosingMode = false
+                if (it != mode) onModeChange(it)
+            },
+            onDismiss = { choosingMode = false },
+        )
     }
 }
 
@@ -304,7 +299,6 @@ internal fun SettingSegments(
     selected: Int,
     modifier: Modifier,
     enabled: Boolean = true,
-    weights: List<Float>? = null,
     onSelect: (Int) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -313,7 +307,6 @@ internal fun SettingSegments(
             SegmentedButton(
                 selected = selected == index,
                 onClick = { onSelect(index) },
-                modifier = if (weights != null) Modifier.weight(weights[index]) else Modifier,
                 enabled = enabled,
                 shape = SegmentedButtonDefaults.itemShape(index, labels.size),
                 colors = SegmentedButtonDefaults.colors(
@@ -324,9 +317,7 @@ internal fun SettingSegments(
                 ),
                 icon = {},
             ) {
-                // Equal space per character keeps the shorter labels from shrinking first.
-                val space = if (weights != null) Modifier.requiredWidth(18.dp * stringResource(label).length) else Modifier
-                Box(space, contentAlignment = Alignment.Center) { OptionLabel(label) }
+                OptionLabel(label)
             }
         }
     }
@@ -350,6 +341,7 @@ internal fun SettingsSection(
     expanded: Boolean,
     onToggle: () -> Unit,
     toggleEnabled: Boolean = true,
+    selectedValue: String? = null,
     content: @Composable () -> Unit,
 ) {
     val description = stringResource(if (expanded) R.string.settings_expanded else R.string.settings_collapsed)
@@ -358,6 +350,7 @@ internal fun SettingsSection(
             SettingsItem(
                 label = stringResource(label),
                 enabled = toggleEnabled,
+                selectedValue = selectedValue,
                 onClick = onToggle,
                 modifier = Modifier.semantics { stateDescription = description },
                 leadingIcon = leadingIcon,
@@ -395,22 +388,89 @@ internal fun AppIcon(modifier: Modifier = Modifier, custom: Bitmap? = LocalAppIc
     Image(icon, contentDescription = null, modifier = modifier.clip(RoundedCornerShape(25)))
 }
 
+private fun Context.openLink(url: String) {
+    try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, R.string.cannot_open_link, Toast.LENGTH_SHORT).show()
+    }
+}
+
 @Composable
-internal fun AboutScreen(onBack: () -> Unit) {
+internal fun StartupUpdateDialog(
+    tag: String,
+    installedVersion: String,
+    onDisable: () -> Unit,
+    onIgnore: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.border(1.dp, colors.outlineVariant, shape),
+        shape = shape,
+        containerColor = colors.surface,
+        title = { Text(stringResource(R.string.update_available), modifier = Modifier.fillMaxWidth()) },
+        text = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                @Composable
+                fun Version(value: String, color: Color) {
+                    Text(
+                        stringResource(R.string.release_version, value.trimStart('v', 'V')),
+                        modifier = Modifier.weight(1f, fill = false).basicMarquee(),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = color,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                Version(installedVersion, colors.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                Version(tag, colors.primary)
+            }
+        },
+        confirmButton = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        context.openLink(latestReleaseUrl)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text(stringResource(R.string.download_update)) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val capsule = Modifier.weight(1f).height(48.dp)
+                    val padding = PaddingValues(horizontal = 6.dp)
+                    OutlinedButton(onClick = onDisable, modifier = capsule, contentPadding = padding) {
+                        OptionLabel(R.string.disable_update_reminders)
+                    }
+                    OutlinedButton(onClick = onIgnore, modifier = capsule, contentPadding = padding) {
+                        OptionLabel(R.string.ignore_update)
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+internal fun AboutScreen(
+    version: String,
+    autoCheck: Boolean?,
+    onAutoCheckChange: (Boolean) -> Unit,
+    checkForUpdates: suspend () -> String?,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
-    val version = remember(context) {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-    }
-    fun openLink(url: String) {
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, R.string.cannot_open_link, Toast.LENGTH_SHORT).show()
-        }
-    }
 
     SettingsLayout(R.string.about, onBack) {
         AppIcon(Modifier.size(96.dp))
@@ -421,6 +481,14 @@ internal fun AboutScreen(onBack: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
         )
         SettingRow(
+            label = stringResource(R.string.auto_check_updates),
+            enabled = autoCheck != null,
+            leadingIcon = rememberVectorPainter(Icons.Outlined.Notifications),
+            onClick = { onAutoCheckChange(autoCheck != true) },
+        ) {
+            Switch(checked = autoCheck == true, onCheckedChange = null, enabled = autoCheck != null)
+        }
+        SettingRow(
             label = stringResource(R.string.check_for_updates),
             enabled = !checking,
             leadingIcon = rememberVectorPainter(Icons.Outlined.Refresh),
@@ -428,7 +496,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
                 checking = true
                 scope.launch {
                     try {
-                        val tag = latestReleaseTag()
+                        val tag = checkForUpdates()
                         updateResult = if (tag == null) UpdateResult.NoPublicRelease else UpdateResult.Published(tag)
                     } catch (error: CancellationException) {
                         throw error
@@ -448,7 +516,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
             R.string.project_link,
             enabled = true,
             leadingIcon = painterResource(R.drawable.ic_link),
-        ) { openLink(hibihakoProjectUrl) }
+        ) { context.openLink(hibihakoProjectUrl) }
     }
 
     updateResult?.let { result ->
@@ -457,7 +525,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
             installedVersion = version,
             openRelease = { tag ->
                 updateResult = null
-                openLink("$hibihakoProjectUrl/releases/tag/${Uri.encode(tag)}")
+                context.openLink("$hibihakoProjectUrl/releases/tag/${Uri.encode(tag)}")
             },
             onDismiss = { updateResult = null },
         )

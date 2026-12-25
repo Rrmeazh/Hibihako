@@ -19,7 +19,9 @@ import org.json.JSONObject
 internal enum class HistorySource(val storageKey: String) {
     Baidu("baidu"),
     Wikimedia("wikimedia"),
-    XiaoXiao("xiaoxiao"),
+    XiaoXiao("xiaoxiao");
+
+    val cacheName get() = "history-${storageKey}.json"
 }
 
 internal data class HistoryEvent(val year: Int?, val text: String)
@@ -33,8 +35,10 @@ internal class HistoryOnThisDay(context: Context) {
 
     suspend fun load(source: HistorySource, date: LocalDate): List<HistoryEvent> = withContext(Dispatchers.IO) {
         cacheLock.withLock {
-            val cache = AtomicFile(File(directory, "history-${source.storageKey}.json"))
-            readCache(cache, date) ?: requestEvents(source, date).also { writeCache(cache, date, it) }
+            val cache = AtomicFile(File(directory, source.cacheName))
+            AppCache.withCacheFiles { readCache(cache, date) } ?: requestEvents(source, date).also { events ->
+                AppCache.withCacheFiles { writeCache(cache, date, events) }
+            }
         }
     }
 }

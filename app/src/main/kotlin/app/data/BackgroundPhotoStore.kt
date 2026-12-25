@@ -13,7 +13,8 @@ import kotlinx.coroutines.withContext
 
 internal class BackgroundPhotoStore(private val context: Context) {
     private val directory = File(context.filesDir, "background_photos")
-    private val referenceFormat = Regex("photo:[0-9a-f-]{36}")
+
+    fun removeUnused(references: List<ByteArray>) = directory.removeUnusedPhotos(references)
 
     suspend fun load(reference: ByteArray): BackgroundImage? {
         val file = resolve(reference)
@@ -66,9 +67,5 @@ internal class BackgroundPhotoStore(private val context: Context) {
         reference?.let { resolve(it)?.delete() }
     }
 
-    private fun resolve(reference: ByteArray): File? {
-        if (reference.size != 42) return null
-        val value = reference.decodeToString()
-        return if (referenceFormat.matches(value)) File(directory, value.substringAfter(':')) else null
-    }
+    private fun resolve(reference: ByteArray): File? = reference.photoName()?.let { File(directory, it) }
 }

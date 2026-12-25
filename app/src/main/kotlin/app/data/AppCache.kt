@@ -1,0 +1,105 @@
+package io.hibihako.app.data
+
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+internal enum class CacheKind { Shares, History, Fonts, Restore, Other }
+
+internal data class CacheUsage(
+    val sizes: Map<CacheKind, Long>,
+    val removed: Long,
+    val incomplete: Boolean,
+)
+
+internal class AppCache(
+    private val cacheDir: File,
+    private val filesDir: File,
+    private val externalDirs: () -> List<File> = { emptyList() },
+) {
+    companion object {
+        const val shares = "shared_images"
+        const val fonts = "fonts"
+        const val restorePrefix = "restore-"
+        private val temporary = setOf(CacheKind.Shares, CacheKind.Fonts, CacheKind.Restore)
+        private val mutex = Mutex()
+        private val active = ConcurrentHashMap.newKeySet<File>()
+
+        // Register drafts before making them visible to a scan, even while awaiting user input.
+        suspend fun createDraft(create: () -> File): File = mutex.withLock { create().also(active::add) }
+
+        fun release(file: File) {
+            active.remove(file)
+        }
+
+        suspend fun <T> withCacheFiles(block: () -> T): T = mutex.withLock { block() }
+    }
+
+    suspend fun cleanAtStartup() = scan(temporary, startup = true)
+
+    // Count remaining bytes during the same pass, including files that could not be deleted.
+    suspend fun scan(clear: Set<CacheKind> = emptySet(), startup: Boolean = false): CacheUsage = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            val sizes = CacheKind.entries.associateWith { 0L }.toMutableMap()
+            var removed = 0L
+            var incomplete = false
+
+            fun children(dir: File): Array<File> {
+                if (Files.isSymbolicLink(dir.toPath()) || !dir.isDirectory) return emptyArray()
+                return dir.listFiles() ?: emptyArray<File>().also { incomplete = true }
+            }
+
+            fun visit(file: File, kind: CacheKind) {
+                if (file in active || Files.isSymbolicLink(file.toPath())) return
+                if (file.name == ".nomedia" || file.name.endsWith(".lck") || file.name.endsWith(".lock")) return
+                if (file.isDirectory) {
+                    children(file).forEach { visit(it, kind) }
+                    if (kind in clear && kind != CacheKind.Other) file.delete()
+                } else if (file.isFile) {
+                    val bytes = file.length()
+                    if (kind in clear) {
+                        if (file.delete()) {
+                            removed += bytes
+                            return
+                        }
+                        if (!file.exists()) return
+                        incomplete = true
+                    }
+                    sizes[kind] = sizes.getValue(kind) + bytes
+                }
+            }
+
+            children(cacheDir).forEach { file ->
+                val kind = when {
+                    file.name == shares -> CacheKind.Shares
+                    file.name == fonts -> CacheKind.Fonts
+                    file.name.startsWith(restorePrefix) -> CacheKind.Restore
+                    else -> CacheKind.Other
+                }
+                if (!startup || kind in temporary) visit(file, kind)
+            }
+            if (!startup) {
+                // Only the history AtomicFiles are disposable under filesDir.
+                for (source in HistorySource.entries) {
+                    for (suffix in listOf("", ".bak", ".new")) {
+                        val file = File(filesDir, source.cacheName + suffix)
+                        if (file.isFile) visit(file, CacheKind.History)
+                    }
+                }
+                try {
+                    externalDirs().distinct().forEach { dir ->
+                        children(dir).forEach { visit(it, CacheKind.Other) }
+                    }
+                } catch (_: SecurityException) {
+                    // Removable storage can become inaccessible during the scan.
+                    incomplete = true
+                }
+            }
+            CacheUsage(sizes, removed, incomplete)
+        }
+    }
+}

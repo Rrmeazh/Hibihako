@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.appPreferences by preferencesDataStore(name = "settings")
@@ -35,6 +36,7 @@ internal class AppPreferences(context: Context) {
     private val store = context.applicationContext.appPreferences
     private val primaryFontKey = stringPreferencesKey("primary_font")
     private val fallbackFontKey = stringPreferencesKey("fallback_font")
+    private val boldFontKey = booleanPreferencesKey("bold_font")
     private val roundedKey = booleanPreferencesKey("detail_rounded_countdown")
     private val showTagKey = booleanPreferencesKey("detail_show_tag")
     private val showBrandKey = booleanPreferencesKey("detail_show_brand")
@@ -45,20 +47,28 @@ internal class AppPreferences(context: Context) {
     private val historySourceKey = stringPreferencesKey("history_source")
     private val homeViewKey = stringPreferencesKey("home_view")
     private val homeTitleKey = stringPreferencesKey("home_title")
+    private val autoCheckKey = booleanPreferencesKey("auto_check_updates")
+    private val ignoredVersionKey = stringPreferencesKey("ignored_update_version")
 
     private val preferences = store.data
         .catch { error ->
             if (error is IOException) emit(emptyPreferences()) else throw error
         }
 
-    val fonts = preferences.map { values ->
+    val fonts = preferences.map { it.readFonts() }
+
+    // An IO error must not be mistaken for a user choosing system fonts.
+    suspend fun savedFonts(): FontSelection = store.data.first().readFonts(strict = true)
+
+    private fun Preferences.readFonts(strict: Boolean = false): FontSelection {
         fun readFont(key: Preferences.Key<String>): FontFile? {
-            val value = values[key] ?: return null
+            val value = this[key] ?: return null
             val id = value.substringBefore('/')
+            if (strict) check(id != value && fontFileName.matches(id)) { "Invalid stored font reference" }
             if (!id.startsWith("font") || id == value) return null
             return FontFile(id, value.substringAfter('/'))
         }
-        FontSelection(readFont(primaryFontKey), readFont(fallbackFontKey))
+        return FontSelection(readFont(primaryFontKey), readFont(fallbackFontKey), bold = this[boldFontKey] ?: false)
     }
 
     suspend fun setFonts(selection: FontSelection) {
@@ -68,6 +78,7 @@ internal class AppPreferences(context: Context) {
             }
             writeFont(primaryFontKey, selection.primary)
             writeFont(fallbackFontKey, selection.fallback)
+            if (selection.bold) values[boldFontKey] = true else values.remove(boldFontKey)
         }
     }
 
@@ -89,6 +100,9 @@ internal class AppPreferences(context: Context) {
     }
 
     val exportResolution = preferences.map { it[exportResolutionKey] ?: defaultExportResolution }
+    val updateSettings = preferences.map { values ->
+        UpdateSettings(enabled = values[autoCheckKey] ?: true, ignoredVersion = values[ignoredVersionKey])
+    }
     val homeView = preferences.map { values ->
         HomeView.entries.firstOrNull { it.name == values[homeViewKey] } ?: HomeView.List
     }
@@ -106,6 +120,14 @@ internal class AppPreferences(context: Context) {
             customColor = values.readCustomThemeColor(),
             homeTitle = values[homeTitleKey],
         )
+    }
+
+    suspend fun setAutoCheck(enabled: Boolean) {
+        store.edit { it[autoCheckKey] = enabled }
+    }
+
+    suspend fun ignoreUpdate(tag: String) {
+        store.edit { it[ignoredVersionKey] = tag }
     }
 
     suspend fun setExportResolution(value: Int) {

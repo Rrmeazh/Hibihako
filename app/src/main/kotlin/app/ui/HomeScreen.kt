@@ -264,7 +264,14 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             onBack = { settingsPage = SettingsPage.Main },
         )
     } else if (settingsPage == SettingsPage.About) {
-        AboutScreen(onBack = { settingsPage = SettingsPage.Main })
+        val updates by viewModel.updateSettings.collectAsStateWithLifecycle()
+        AboutScreen(
+            version = viewModel.installedVersion,
+            autoCheck = updates?.enabled,
+            onAutoCheckChange = viewModel::setAutoCheck,
+            checkForUpdates = viewModel::checkForUpdates,
+            onBack = { settingsPage = SettingsPage.Main },
+        )
     } else if (settingsPage == SettingsPage.Main) {
         SettingsScreen(
             exportResolution = exportResolution,
@@ -289,6 +296,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                     onModeChange = viewModel::setThemeMode,
                 )
             },
+            cacheSettings = { CacheSettings(viewModel.cache) },
             backupSettings = {
                 BackupSettings(
                     status = backupStatus,
@@ -359,6 +367,17 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                 },
                 onDismiss = { toolPage = null },
             )
+        } else if (editorDate == null && !showingSearch) {
+            val update by viewModel.availableUpdate.collectAsStateWithLifecycle()
+            update?.let { tag ->
+                StartupUpdateDialog(
+                    tag = tag,
+                    installedVersion = viewModel.installedVersion,
+                    onDisable = { viewModel.setAutoCheck(false) },
+                    onIgnore = { viewModel.ignoreUpdate(tag) },
+                    onDismiss = viewModel::dismissUpdate,
+                )
+            }
         }
     } else if (cardPage != null && currentRecord != null) {
         AnniversaryShareScreen(

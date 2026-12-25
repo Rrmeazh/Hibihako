@@ -38,6 +38,7 @@ internal class PreparedBackup(
 ) {
     fun discard() {
         directory.deleteRecursively()
+        AppCache.release(directory)
     }
 }
 
@@ -106,7 +107,9 @@ internal class AnniversaryBackup(
         var directory: File? = null
         try {
             return withContext(Dispatchers.IO) {
-                val staging = Files.createTempDirectory(context.cacheDir.toPath(), "restore-").toFile()
+                val staging = AppCache.createDraft {
+                    Files.createTempDirectory(context.cacheDir.toPath(), AppCache.restorePrefix).toFile()
+                }
                 directory = staging
                 val source = context.contentResolver.openInputStream(uri)
                     ?: throw IOException("Could not open backup")
@@ -114,7 +117,12 @@ internal class AnniversaryBackup(
                 JsonReader(reader).use { readBackup(it, staging) }
             }
         } catch (error: Throwable) {
-            withContext(NonCancellable + Dispatchers.IO) { directory?.deleteRecursively() }
+            withContext(NonCancellable + Dispatchers.IO) {
+                directory?.let {
+                    it.deleteRecursively()
+                    AppCache.release(it)
+                }
+            }
             throw when (error) {
                 is EOFException, is CharacterCodingException, is MalformedJsonException, is IllegalStateException,
                 is NumberFormatException, is DateTimeException -> InvalidBackupException(error as Exception)
