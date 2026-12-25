@@ -7,11 +7,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
 import io.hibihako.app.data.BackgroundImage
 
@@ -33,6 +35,7 @@ internal fun AnniversaryColorPicker(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val themeColor = colors.primary.toArgb()
     ColorPickerDialog(
         title = R.string.solid_background,
         initialColor = currentColor ?: colors.surface.toArgb(),
@@ -42,7 +45,7 @@ internal fun AnniversaryColorPicker(
             HorizontalDivider()
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 val actions = listOf(
-                    R.string.background_from_theme to colors.primary.toArgb(),
+                    R.string.background_from_theme to themeColor,
                     R.string.reset_background to null,
                 )
                 actions.forEachIndexed { index, (label, color) ->
@@ -50,11 +53,16 @@ internal fun AnniversaryColorPicker(
                         selected = false,
                         onClick = { onColor(color) },
                         shape = SegmentedButtonDefaults.itemShape(index, actions.size),
-                        colors = SegmentedButtonDefaults.colors(inactiveContainerColor = Color.Transparent),
+                        colors = selectionSegmentColors(),
                         icon = {},
                     ) { OptionLabel(label) }
                 }
             }
+            Text(
+                stringResource(R.string.background_from_theme_hint, formatHexColor(themeColor)),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
         },
     )
 }

@@ -15,26 +15,41 @@ private const val latestReleaseApi = "https://api.github.com/repos/$repository/r
 
 internal data class UpdateSettings(val enabled: Boolean, val ignoredVersion: String?)
 
+internal sealed interface UpdateResult {
+    data class Available(val tag: String) : UpdateResult
+    data object UpToDate : UpdateResult
+    data object NoPublicRelease : UpdateResult
+    data object UnknownVersion : UpdateResult
+    data object Failed : UpdateResult
+}
+
+internal suspend fun checkRelease(
+    installedVersion: String,
+    fetchTag: suspend () -> String? = ::latestReleaseTag,
+): UpdateResult {
+    val tag = try {
+        fetchTag()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        return UpdateResult.Failed
+    } ?: return UpdateResult.NoPublicRelease
+    val comparison = compareReleaseVersions(tag, installedVersion) ?: return UpdateResult.UnknownVersion
+    return if (comparison > 0) UpdateResult.Available(tag) else UpdateResult.UpToDate
+}
+
 internal suspend fun startupUpdate(
     settings: UpdateSettings,
     installedVersion: String,
     fetchTag: suspend () -> String? = ::latestReleaseTag,
 ): String? {
     if (!settings.enabled) return null
-    val tag = try {
-        fetchTag()
-    } catch (error: CancellationException) {
-        throw error
-    } catch (_: Exception) {
-        // Only a manual check should surface network or response errors.
-        return null
-    } ?: return null
-    if ((compareReleaseVersions(tag, installedVersion) ?: 0) <= 0) return null
-    if (settings.ignoredVersion?.let { compareReleaseVersions(tag, it) } == 0) return null
-    return tag
+    val result = checkRelease(installedVersion, fetchTag) as? UpdateResult.Available ?: return null
+    if (settings.ignoredVersion?.let { compareReleaseVersions(result.tag, it) } == 0) return null
+    return result.tag
 }
 
-internal suspend fun latestReleaseTag(): String? = withContext(Dispatchers.IO) {
+private suspend fun latestReleaseTag(): String? = withContext(Dispatchers.IO) {
     val connection = (URL(latestReleaseApi).openConnection() as HttpURLConnection).apply {
         connectTimeout = 8_000
         readTimeout = 8_000
@@ -62,7 +77,7 @@ private fun versionParts(value: String): List<Int>? {
     return parts.drop(1).map { it.toIntOrNull() ?: return null }
 }
 
-internal fun compareReleaseVersions(latest: String, installed: String): Int? {
+private fun compareReleaseVersions(latest: String, installed: String): Int? {
     val remoteVersion = versionParts(latest) ?: return null
     val localVersion = versionParts(installed) ?: return null
     for (index in remoteVersion.indices) {

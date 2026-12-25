@@ -5,9 +5,12 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Typography
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
@@ -75,6 +79,34 @@ internal fun HibihakoTheme(appearance: Appearance, dark: Boolean, content: @Comp
         )
     }
     MaterialTheme(colorScheme = scheme, content = content)
+}
+
+private val ColorScheme.disabledButtonColor get() = onSurface.copy(alpha = 0.12f)
+internal val ColorScheme.disabledContentColor get() = onSurface.copy(alpha = 0.38f)
+
+@Composable
+internal fun primaryButtonBorder(enabled: Boolean = true): BorderStroke {
+    val colors = MaterialTheme.colorScheme
+    return BorderStroke(1.dp, if (enabled) colors.primary else colors.disabledButtonColor)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun selectionSegmentColors() = with(MaterialTheme.colorScheme) {
+    SegmentedButtonDefaults.colors(
+        activeContainerColor = primary,
+        activeContentColor = onPrimary,
+        activeBorderColor = primary,
+        inactiveContainerColor = Color.Transparent,
+        inactiveContentColor = primary,
+        inactiveBorderColor = primary,
+        disabledActiveContainerColor = disabledButtonColor,
+        disabledActiveContentColor = disabledContentColor,
+        disabledActiveBorderColor = disabledButtonColor,
+        disabledInactiveContainerColor = Color.Transparent,
+        disabledInactiveContentColor = disabledContentColor,
+        disabledInactiveBorderColor = disabledButtonColor,
+    )
 }
 
 @RequiresApi(Build.VERSION_CODES.S)

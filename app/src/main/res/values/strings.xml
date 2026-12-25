@@ -82,6 +82,12 @@
     <string name="light_mode">浅色</string>
     <string name="dark_mode_on">深色</string>
     <string name="theme_color">主题取色</string>
+    <string name="palette_primary" translatable="false">Primary</string>
+    <string name="palette_primary_container" translatable="false">Primary Container</string>
+    <string name="palette_secondary_container" translatable="false">Secondary Container</string>
+    <string name="palette_color_value">%1$s · %2$s</string>
+    <string name="copy_color_value">复制色号</string>
+    <string name="color_value_copied">已复制色号</string>
     <string name="theme_preview_event">示例事件_example</string>
     <string name="theme_preview_tag">示例标签_eg</string>
     <string name="theme_color_wallpaper">跟随系统壁纸</string>
@@ -100,12 +106,10 @@
     <string name="ignore_update">忽略此版本</string>
     <string name="download_update">去下载</string>
     <string name="checking_for_updates">正在检查…</string>
-    <string name="update_check_failed">暂时无法检查更新，请稍后重试。</string>
-    <string name="no_github_release">暂无可获取的公开版本。</string>
-    <string name="github_latest_release">最新发布版本为 %1$s，当前版本为 %2$s。</string>
-    <string name="github_update_available">发现新版本 %1$s，当前版本为 %2$s。</string>
-    <string name="github_no_update">当前版本为 %1$s，暂无更新。</string>
-    <string name="view_release_page">查看发布页</string>
+    <string name="update_check_failed">检查失败，请稍后重试</string>
+    <string name="no_github_release">暂无公开版本</string>
+    <string name="unknown_release_version">无法识别版本号</string>
+    <string name="github_no_update">已是最新版本</string>
     <string name="project_link">项目链接</string>
     <string name="cannot_open_link">无法打开链接</string>
     <string name="cache_management">缓存管理</string>
@@ -177,6 +181,7 @@
     <string name="crop_background_preview">正方形裁剪预览</string>
     <string name="crop_background_hint">拖动调整位置</string>
     <string name="background_from_theme">从应用主题取色</string>
+    <string name="background_from_theme_hint">从应用主题取色时，背景选用主色（%1$s）。</string>
     <string name="reset_background">恢复默认背景</string>
     <string name="background_color_invalid">请输入六位十六进制颜色值</string>
     <string name="background_failed">无法设置这张背景，请重试</string>

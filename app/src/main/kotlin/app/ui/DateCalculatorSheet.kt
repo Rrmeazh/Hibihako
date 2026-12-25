@@ -171,6 +171,7 @@ private fun <T> CalculationOptions(options: List<T>, selected: T, label: (T) -> 
                 selected = option == selected,
                 onClick = { onSelect(option) },
                 shape = SegmentedButtonDefaults.itemShape(index, count = options.size),
+                colors = selectionSegmentColors(),
             ) { Text(stringResource(label(option)), textAlign = TextAlign.Center) }
         }
     }
@@ -182,8 +183,8 @@ private fun CalculationResult(text: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = colors.secondaryContainer,
-        contentColor = colors.onSecondaryContainer,
+        color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer,
     ) {
         Text(
             text,

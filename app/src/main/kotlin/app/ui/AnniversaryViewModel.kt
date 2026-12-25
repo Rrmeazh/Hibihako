@@ -29,8 +29,9 @@ import io.hibihako.app.data.HomeView
 import io.hibihako.app.data.InvalidBackupException
 import io.hibihako.app.data.PreparedBackup
 import io.hibihako.app.data.ThemeMode
+import io.hibihako.app.data.UpdateResult
+import io.hibihako.app.data.checkRelease
 import io.hibihako.app.data.defaultExportResolution
-import io.hibihako.app.data.latestReleaseTag
 import io.hibihako.app.data.startupUpdate
 import java.io.IOException
 import java.time.LocalDate
@@ -161,9 +162,9 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         savePreference { preferences.ignoreUpdate(tag) }
     }
 
-    suspend fun checkForUpdates(): String? {
+    suspend fun checkForUpdates(): UpdateResult {
         dismissUpdate()
-        return latestReleaseTag()
+        return checkRelease(installedVersion)
     }
 
     private val mutableEditStatus = MutableStateFlow(EditStatus.Idle)

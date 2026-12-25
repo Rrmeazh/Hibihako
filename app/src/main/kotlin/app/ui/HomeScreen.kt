@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -370,7 +371,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
         } else if (editorDate == null && !showingSearch) {
             val update by viewModel.availableUpdate.collectAsStateWithLifecycle()
             update?.let { tag ->
-                StartupUpdateDialog(
+                UpdateAvailableDialog(
                     tag = tag,
                     installedVersion = viewModel.installedVersion,
                     onDisable = { viewModel.setAutoCheck(false) },
@@ -614,7 +615,9 @@ private fun ViewMenu(selected: HomeView, onChangeView: (HomeView) -> Unit) {
                     text = { Text(stringResource(label)) },
                     leadingIcon = { Icon(view.icon(), contentDescription = null) },
                     trailingIcon = {
-                        if (view == selected) Icon(Icons.Default.Check, contentDescription = null)
+                        if (view == selected) {
+                            Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        }
                     },
                     onClick = {
                         expanded = false
@@ -712,7 +715,6 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        color = colors.surface,
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Column(
@@ -809,22 +811,17 @@ private fun CountdownSurface(
 @Composable
 private fun AnniversaryTag(tag: String?, modifier: Modifier = Modifier) {
     val colors = anniversaryTagColors(tag)
-    Surface(
-        modifier = modifier.widthIn(max = 128.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = colors.fill,
-        contentColor = colors.text,
-        border = colors.border?.let { BorderStroke(1.dp, it) },
-    ) {
-        Text(
-            tag ?: stringResource(R.string.untagged),
-            Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelMedium,
-            fontSize = homeEventDateSize,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    Text(
+        tag ?: stringResource(R.string.untagged),
+        modifier = modifier.widthIn(max = 128.dp)
+            .background(colors.fill, RoundedCornerShape(12.dp))
+            .padding(horizontal = 9.dp, vertical = 2.dp),
+        color = colors.text,
+        style = MaterialTheme.typography.labelMedium,
+        fontSize = homeEventDateSize,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -834,7 +831,6 @@ private fun AnniversarySquare(record: AnniversaryCardData, today: LocalDate, onC
         onClick = onClick,
         modifier = Modifier.aspectRatio(1f),
         shape = RoundedCornerShape(22.dp),
-        color = colors.surface,
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
         AnniversaryCardPreview(

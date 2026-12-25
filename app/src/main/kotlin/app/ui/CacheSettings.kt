@@ -63,6 +63,7 @@ internal fun CacheSettings(cache: AppCache) {
         toggleEnabled = !clearing,
         onToggle = { expanded = !expanded },
     ) {
+        val colors = MaterialTheme.colorScheme
         val targets = selected.filterTo(mutableSetOf()) { (sizes?.get(it) ?: 0L) > 0 }
         for ((kind, bytes) in sizes.orEmpty()) {
             val enabled = !clearing && bytes > 0
@@ -76,8 +77,12 @@ internal fun CacheSettings(cache: AppCache) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(stringResource(kind.label), Modifier.weight(1f))
-                Text(size(bytes), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(kind.label),
+                    Modifier.weight(1f),
+                    color = if (enabled) colors.onSurface else colors.disabledContentColor,
+                )
+                Text(size(bytes), color = if (enabled) colors.onSurfaceVariant else colors.disabledContentColor)
                 Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
             }
         }
@@ -86,7 +91,7 @@ internal fun CacheSettings(cache: AppCache) {
                 stringResource(R.string.cache_incomplete),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.onSurfaceVariant,
             )
         }
         Button(

@@ -98,7 +98,7 @@ internal fun DateField(
             .semantics { contentDescription = "$fieldName $value" },
         enabled = enabled,
         shape = if (grouped) RectangleShape else CircleShape,
-        border = if (grouped) null else ButtonDefaults.outlinedButtonBorder(enabled),
+        border = if (grouped) null else primaryButtonBorder(enabled),
         contentPadding = if (grouped) PaddingValues(horizontal = 16.dp) else ButtonDefaults.ContentPadding,
     ) {
         if (grouped) {
@@ -195,7 +195,7 @@ private fun DateWheels(
         Box(Modifier.fillMaxWidth()) {
             Box(
                 Modifier.align(Alignment.Center).fillMaxWidth().height(rowHeight)
-                    .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(12.dp)),
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)),
             )
             Row(Modifier.fillMaxWidth()) {
                 DateWheel(Modifier.weight(1f), year, years.last - years.first + 1, yearLabel, rowHeight) {
@@ -243,7 +243,7 @@ private fun DateWheel(
                 Text(
                     value.toString(),
                     modifier = Modifier.clearAndSetSemantics {},
-                    color = if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    color = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
                     style = if (isSelected) typography.titleLarge else typography.bodyMedium,
                     maxLines = 1,
                 )

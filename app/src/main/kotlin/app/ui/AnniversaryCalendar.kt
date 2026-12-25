@@ -135,8 +135,8 @@ private fun MonthPanel(
     }
     val years = remember(yearsByDay) { yearsByDay.values.flatten().distinct().sortedDescending() }
     val dark = colors.surface.luminance() < 0.5f
-    val yearColors = remember(years, colors.primary, dark) {
-        val baseHue = colors.primary.toHct().hue
+    val yearColors = remember(years, colors.primaryContainer, dark) {
+        val baseHue = colors.primaryContainer.toHct().hue
         years.associateWith { year ->
             // Anchor the golden-angle rotation to a fixed year so new events never shift other colors.
             val hue = baseHue + (year - 2000) * 137.507764
@@ -250,14 +250,14 @@ private fun CalendarDay(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            modifier = Modifier.size(26.dp).background(if (isToday) colors.primary else Color.Transparent, CircleShape),
+            modifier = Modifier.size(26.dp).background(if (isToday) colors.primaryContainer else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 day.toString(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = when {
-                    isToday -> colors.onPrimary
+                    isToday -> colors.onPrimaryContainer
                     isSelected -> colors.onSecondaryContainer
                     else -> colors.onSurface
                 },

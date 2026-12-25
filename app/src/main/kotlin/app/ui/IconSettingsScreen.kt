@@ -137,16 +137,17 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
                 if (syncShortcut) {
                     HorizontalDivider()
                     val title = stringResource(R.string.shortcut_name)
-                    SettingControlRow(title) {
+                    val nameEnabled = enabled && !restoreShortcut
+                    SettingControlRow(title, nameEnabled) {
                         val colors = MaterialTheme.colorScheme
                         BasicTextField(
                             value = if (restoreShortcut) label else name,
                             onValueChange = { name = it },
                             modifier = Modifier.fillMaxWidth(0.54f).semantics { contentDescription = title },
-                            enabled = enabled && !restoreShortcut,
+                            enabled = nameEnabled,
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                color = if (restoreShortcut) colors.onSurfaceVariant else colors.primary,
+                                color = if (nameEnabled) colors.primary else colors.disabledContentColor,
                                 textAlign = TextAlign.End,
                             ),
                             cursorBrush = SolidColor(colors.primary),

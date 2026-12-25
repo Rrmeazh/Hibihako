@@ -104,6 +104,7 @@ internal fun HistoryOnThisDayScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         stringResource(R.string.history_load_failed, stringResource(source.label)),
+                        color = colors.error,
                         textAlign = TextAlign.Center,
                     )
                     TextButton(onClick = {
@@ -154,7 +155,6 @@ private fun HistoryList(date: LocalDate, source: HistorySource, events: List<His
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                color = colors.surface,
                 border = BorderStroke(1.dp, colors.outlineVariant),
             ) {
                 Column(

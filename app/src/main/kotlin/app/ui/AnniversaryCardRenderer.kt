@@ -174,17 +174,11 @@ internal class CardRenderer(
         if (tag != null) {
             val tagTop = layout.tagTop
             val radius = tagHeight / 2
-            fun drawTagLayer(color: Color, inset: Float) {
-                paint.color = color.toArgb()
-                drawRoundRect(
-                    center - tagHalfWidth + inset, tagTop + inset,
-                    center + tagHalfWidth - inset, tagTop + tagHeight - inset,
-                    radius - inset, radius - inset, paint,
-                )
-            }
-            val border = card.tagColors.border
-            if (border != null) drawTagLayer(border, 0f)
-            drawTagLayer(card.tagColors.fill, if (border == null) 0f else tagHeight / 22)
+            paint.color = card.tagColors.fill.toArgb()
+            drawRoundRect(
+                center - tagHalfWidth, tagTop, center + tagHalfWidth, tagTop + tagHeight,
+                radius, radius, paint,
+            )
             drawCentered(tag, center, tagTop + radius, tagPaint)
         }
         drawBrand?.invoke(this)

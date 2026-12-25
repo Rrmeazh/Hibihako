@@ -177,7 +177,6 @@ internal fun AnniversaryDetailScreen(
                 Surface(
                     modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp),
-                    color = colors.surface,
                     border = BorderStroke(1.dp, colors.outlineVariant),
                 ) {
                     Column {
@@ -240,7 +239,7 @@ internal fun AnniversaryDetailScreen(
 @Composable
 private fun RowScope.DetailAction(@StringRes label: Int, icon: Painter, enabled: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val tint = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.38f)
+    val tint = if (enabled) colors.primary else colors.disabledContentColor
     Column(
         modifier = Modifier.weight(1f).fillMaxHeight()
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)

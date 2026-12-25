@@ -25,13 +25,13 @@ import kotlin.math.abs
 
 private val squareDateFormatter = DateTimeFormatter.ofPattern("uuuu.M.d E", Locale.SIMPLIFIED_CHINESE)
 
-internal data class TagColors(val fill: Color, val text: Color, val border: Color? = null)
+internal data class TagColors(val fill: Color, val text: Color)
 
 @Composable
 internal fun anniversaryTagColors(tag: String?): TagColors {
     val colors = MaterialTheme.colorScheme
     return if (tag == null) {
-        TagColors(colors.surfaceContainerHigh, colors.onSurfaceVariant, colors.secondaryContainer)
+        TagColors(colors.surfaceContainerHighest, colors.onSurfaceVariant)
     } else {
         TagColors(colors.secondaryContainer, colors.onSecondaryContainer)
     }

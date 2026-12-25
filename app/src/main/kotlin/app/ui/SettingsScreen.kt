@@ -8,7 +8,15 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,16 +24,21 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -47,6 +60,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -62,6 +76,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,9 +97,12 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
@@ -94,12 +112,12 @@ import io.hibihako.app.data.Appearance
 import io.hibihako.app.data.HistorySource
 import io.hibihako.app.data.ThemeColorSource
 import io.hibihako.app.data.ThemeMode
-import io.hibihako.app.data.compareReleaseVersions
+import io.hibihako.app.data.UpdateResult
 import io.hibihako.app.data.exportResolutions
 import io.hibihako.app.data.hibihakoProjectUrl
 import io.hibihako.app.data.latestReleaseUrl
 import java.time.LocalDate
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal enum class SettingsPage { Main, ThemeColor, Fonts, AppIcon, Tags, About }
@@ -301,7 +319,6 @@ internal fun SettingSegments(
     enabled: Boolean = true,
     onSelect: (Int) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     SingleChoiceSegmentedButtonRow(modifier) {
         labels.forEachIndexed { index, label ->
             SegmentedButton(
@@ -309,12 +326,7 @@ internal fun SettingSegments(
                 onClick = { onSelect(index) },
                 enabled = enabled,
                 shape = SegmentedButtonDefaults.itemShape(index, labels.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = colors.primaryContainer,
-                    activeContentColor = colors.onPrimaryContainer,
-                    inactiveContainerColor = Color.Transparent,
-                    inactiveContentColor = colors.primary,
-                ),
+                colors = selectionSegmentColors(),
                 icon = {},
             ) {
                 OptionLabel(label)
@@ -397,12 +409,12 @@ private fun Context.openLink(url: String) {
 }
 
 @Composable
-internal fun StartupUpdateDialog(
+internal fun UpdateAvailableDialog(
     tag: String,
     installedVersion: String,
-    onDisable: () -> Unit,
-    onIgnore: () -> Unit,
     onDismiss: () -> Unit,
+    onDisable: (() -> Unit)? = null,
+    onIgnore: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -436,22 +448,39 @@ internal fun StartupUpdateDialog(
             }
         },
         confirmButton = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val padding = PaddingValues(horizontal = 6.dp)
+            val border = primaryButtonBorder()
+            @Composable
+            fun DownloadButton(modifier: Modifier) {
                 Button(
                     onClick = {
                         onDismiss()
                         context.openLink(latestReleaseUrl)
                     },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) { Text(stringResource(R.string.download_update)) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    modifier = modifier,
+                    contentPadding = padding,
+                ) { OptionLabel(R.string.download_update) }
+            }
+            val spacing = Arrangement.spacedBy(12.dp)
+            if (onDisable == null || onIgnore == null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = spacing) {
                     val capsule = Modifier.weight(1f).height(48.dp)
-                    val padding = PaddingValues(horizontal = 6.dp)
-                    OutlinedButton(onClick = onDisable, modifier = capsule, contentPadding = padding) {
-                        OptionLabel(R.string.disable_update_reminders)
+                    OutlinedButton(onClick = onDismiss, modifier = capsule, border = border, contentPadding = padding) {
+                        OptionLabel(R.string.cancel)
                     }
-                    OutlinedButton(onClick = onIgnore, modifier = capsule, contentPadding = padding) {
-                        OptionLabel(R.string.ignore_update)
+                    DownloadButton(capsule)
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DownloadButton(Modifier.fillMaxWidth().height(48.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = spacing) {
+                        val capsule = Modifier.weight(1f).height(48.dp)
+                        OutlinedButton(onClick = onDisable, modifier = capsule, border = border, contentPadding = padding) {
+                            OptionLabel(R.string.disable_update_reminders)
+                        }
+                        OutlinedButton(onClick = onIgnore, modifier = capsule, border = border, contentPadding = padding) {
+                            OptionLabel(R.string.ignore_update)
+                        }
                     }
                 }
             }
@@ -464,7 +493,7 @@ internal fun AboutScreen(
     version: String,
     autoCheck: Boolean?,
     onAutoCheckChange: (Boolean) -> Unit,
-    checkForUpdates: suspend () -> String?,
+    checkForUpdates: suspend () -> UpdateResult,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -472,7 +501,18 @@ internal fun AboutScreen(
     var checking by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
 
-    SettingsLayout(R.string.about, onBack) {
+    val notice = when (updateResult) {
+        UpdateResult.UpToDate -> R.string.github_no_update
+        UpdateResult.NoPublicRelease -> R.string.no_github_release
+        UpdateResult.UnknownVersion -> R.string.unknown_release_version
+        UpdateResult.Failed -> R.string.update_check_failed
+        is UpdateResult.Available, null -> null
+    }
+    SettingsLayout(
+        title = R.string.about,
+        onBack = onBack,
+        topBarOverlay = { UpdateNotice(notice) { updateResult = null } },
+    ) {
         AppIcon(Modifier.size(96.dp))
         Text(stringResource(R.string.about_app_name), style = MaterialTheme.typography.headlineSmall)
         Text(
@@ -493,15 +533,11 @@ internal fun AboutScreen(
             enabled = !checking,
             leadingIcon = rememberVectorPainter(Icons.Outlined.Refresh),
             onClick = {
+                updateResult = null
                 checking = true
                 scope.launch {
                     try {
-                        val tag = checkForUpdates()
-                        updateResult = if (tag == null) UpdateResult.NoPublicRelease else UpdateResult.Published(tag)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        updateResult = UpdateResult.Failed
+                        updateResult = checkForUpdates()
                     } finally {
                         checking = false
                     }
@@ -509,7 +545,7 @@ internal fun AboutScreen(
             },
         ) {
             if (checking) {
-                Text(stringResource(R.string.checking_for_updates), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.checking_for_updates))
             }
         }
         SettingsLink(
@@ -519,59 +555,61 @@ internal fun AboutScreen(
         ) { context.openLink(hibihakoProjectUrl) }
     }
 
-    updateResult?.let { result ->
-        UpdateResultDialog(
-            result = result,
+    (updateResult as? UpdateResult.Available)?.let { result ->
+        UpdateAvailableDialog(
+            tag = result.tag,
             installedVersion = version,
-            openRelease = { tag ->
-                updateResult = null
-                context.openLink("$hibihakoProjectUrl/releases/tag/${Uri.encode(tag)}")
-            },
             onDismiss = { updateResult = null },
         )
     }
 }
 
-private sealed interface UpdateResult {
-    data object NoPublicRelease : UpdateResult
-    data object Failed : UpdateResult
-    data class Published(val tag: String) : UpdateResult
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BoxScope.UpdateNotice(@StringRes message: Int?, onDismiss: () -> Unit) {
+    val transition = updateTransition(message, label = "Update notice")
+    if (message != null && transition.currentState == message) {
+        LaunchedEffect(message) {
+            delay(2_000)
+            onDismiss()
+        }
+    }
+    Box(
+        modifier = Modifier.matchParentSize()
+            .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top))
+            .padding(horizontal = 104.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        transition.AnimatedContent(
+            contentAlignment = Alignment.Center,
+            transitionSpec = {
+                val enter = fadeIn(tween(200)) + slideInVertically(tween(200)) { -it / 4 }
+                val exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { -it / 4 }
+                (enter togetherWith exit).using(null)
+            },
+        ) { text ->
+            if (text != null) NoticeBubble(text)
+        }
+    }
 }
 
 @Composable
-private fun UpdateResultDialog(
-    result: UpdateResult,
-    installedVersion: String,
-    openRelease: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val tag = (result as? UpdateResult.Published)?.tag
-    val comparison = tag?.let { compareReleaseVersions(it, installedVersion) }
-    val releaseToOpen = tag?.takeIf { comparison == null || comparison > 0 }
-    val message = when (result) {
-        UpdateResult.NoPublicRelease -> stringResource(R.string.no_github_release)
-        UpdateResult.Failed -> stringResource(R.string.update_check_failed)
-        is UpdateResult.Published -> when {
-            comparison == null -> stringResource(R.string.github_latest_release, result.tag, installedVersion)
-            comparison > 0 -> stringResource(R.string.github_update_available, result.tag, installedVersion)
-            else -> stringResource(R.string.github_no_update, installedVersion)
-        }
+private fun NoticeBubble(@StringRes message: Int) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        shape = RoundedCornerShape(20.dp),
+        color = colors.inverseSurface,
+        contentColor = colors.inverseOnSurface,
+        shadowElevation = 4.dp,
+    ) {
+        Text(
+            stringResource(message),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.check_for_updates)) },
-        text = { Text(message) },
-        confirmButton = {
-            if (releaseToOpen == null) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.confirm)) }
-            } else {
-                TextButton(onClick = { openRelease(releaseToOpen) }) { Text(stringResource(R.string.view_release_page)) }
-            }
-        },
-        dismissButton = if (releaseToOpen != null) {
-            { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
-        } else null,
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -580,6 +618,7 @@ internal fun SettingsLayout(
     @StringRes title: Int,
     onBack: () -> Unit,
     backEnabled: Boolean = true,
+    topBarOverlay: @Composable BoxScope.() -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -588,15 +627,18 @@ internal fun SettingsLayout(
         containerColor = colors.background,
         bottomBar = bottomBar,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(title)) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
-                navigationIcon = {
-                    IconButton(onClick = onBack, enabled = backEnabled) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
-            )
+            Box {
+                TopAppBar(
+                    title = { Text(stringResource(title)) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
+                    navigationIcon = {
+                        IconButton(onClick = onBack, enabled = backEnabled) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                        }
+                    },
+                )
+                topBarOverlay()
+            }
         },
     ) { insets ->
         Column(
@@ -620,6 +662,7 @@ private fun <T> SettingsChoices(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
@@ -640,7 +683,7 @@ private fun <T> SettingsChoices(
                         RadioButton(selected = option == selected, onClick = null, enabled = optionEnabled)
                         Text(
                             label(option),
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (optionEnabled) 1f else 0.38f),
+                            color = if (optionEnabled) colors.onSurface else colors.disabledContentColor,
                         )
                     }
                 }
@@ -686,7 +729,6 @@ internal fun SettingsCard(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-        color = colors.surface,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, colors.outlineVariant),
         content = content,
@@ -706,7 +748,7 @@ internal fun SettingsItem(
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    val labelColor = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.38f)
+    val labelColor = if (enabled) colors.onSurface else colors.disabledContentColor
     Row(
         modifier = modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 16.dp),
@@ -718,7 +760,7 @@ internal fun SettingsItem(
                 painter = leadingIcon,
                 contentDescription = null,
                 modifier = Modifier.size(settingsIconSize),
-                tint = if (enabled) colors.onSurfaceVariant else colors.onSurface.copy(alpha = 0.38f),
+                tint = if (enabled) colors.onSurfaceVariant else colors.disabledContentColor,
             )
         }
         if (selectedValue == null) {
@@ -740,13 +782,13 @@ internal fun SettingsItem(
                         if (swatch != null) {
                             Spacer(
                                 Modifier.size(16.dp).background(swatch, CircleShape)
-                                    .border(1.dp, colors.onSurface.copy(alpha = 0.25f), CircleShape),
+                                    .border(1.dp, colors.outline, CircleShape),
                             )
                         }
                         Text(
                             selectedValue,
                             modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                            color = colors.primary,
+                            color = if (enabled) colors.primary else colors.disabledContentColor,
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -754,7 +796,7 @@ internal fun SettingsItem(
                 }
             }
         }
-        trailing()
+        CompositionLocalProvider(LocalContentColor provides labelColor, content = trailing)
     }
 }
 
@@ -774,6 +816,7 @@ private fun SettingsItemLabel(label: String, color: Color, modifier: Modifier, s
 internal fun SettingsToggle(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     SettingControlRow(
         label,
+        enabled,
         Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
     ) {
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
@@ -781,13 +824,23 @@ internal fun SettingsToggle(label: String, checked: Boolean, enabled: Boolean, o
 }
 
 @Composable
-internal fun SettingControlRow(label: String, modifier: Modifier = Modifier, control: @Composable () -> Unit) {
+internal fun SettingControlRow(
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    control: @Composable () -> Unit,
+) {
     Row(
         modifier = modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            label,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) LocalContentColor.current else MaterialTheme.colorScheme.disabledContentColor,
+        )
         control()
     }
 }

@@ -11,6 +11,20 @@ class ProjectReleasesTest {
     private val enabled = UpdateSettings(enabled = true, ignoredVersion = null)
 
     @Test
+    fun manualCheckOnlyOffersDownloadsForNewerVersions() = runBlocking {
+        assertEquals(UpdateResult.Available("v0.6.1"), checkRelease("0.6.0") { "v0.6.1" })
+        assertEquals(UpdateResult.UpToDate, checkRelease("0.6.0") { "v0.6.0" })
+        assertEquals(UpdateResult.UpToDate, checkRelease("0.6.0") { "v0.5.0" })
+    }
+
+    @Test
+    fun manualCheckDistinguishesMissingInvalidAndFailedResponses() = runBlocking {
+        assertEquals(UpdateResult.NoPublicRelease, checkRelease("0.6.0") { null })
+        assertEquals(UpdateResult.UnknownVersion, checkRelease("0.6.0") { "preview" })
+        assertEquals(UpdateResult.Failed, checkRelease("0.6.0") { throw IOException("offline") })
+    }
+
+    @Test
     fun disabledCheckSkipsNetwork() = runBlocking {
         val result = startupUpdate(enabled.copy(enabled = false), "0.5.0") {
             throw AssertionError("Unexpected update request")

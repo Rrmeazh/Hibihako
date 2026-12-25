@@ -30,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -204,9 +202,11 @@ internal fun AnniversaryShareScreen(
                         modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        val canCancelOrShare = !busy && (editingStyle || ready)
                         OutlinedButton(
                             modifier = Modifier.weight(1f),
-                            enabled = !busy && (editingStyle || ready),
+                            enabled = canCancelOrShare,
+                            border = primaryButtonBorder(canCancelOrShare),
                             onClick = {
                                 if (editingStyle) {
                                     onBack()
@@ -280,15 +280,12 @@ internal fun AnniversaryShareScreen(
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             content = {
                 val shape = RoundedCornerShape(16.dp)
-                val settingsBorder = BorderStroke(1.dp, colors.outlineVariant)
-                val previewBorder = if (editingStyle) settingsBorder else {
-                    BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.38f).compositeOver(colors.background))
-                }
+                val border = BorderStroke(1.dp, colors.outlineVariant)
                 AnniversaryCardPreview(
                     options = options,
                     loadingPhoto = loadingPhoto,
                     description = stringResource(if (editingStyle) R.string.style_preview else R.string.share_preview),
-                    modifier = Modifier.border(previewBorder, shape).clip(shape),
+                    modifier = Modifier.border(border, shape).clip(shape),
                 )
                 Column(
                     modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
@@ -310,8 +307,7 @@ internal fun AnniversaryShareScreen(
                     }
                     Surface(
                         shape = shape,
-                        color = colors.surface,
-                        border = settingsBorder,
+                        border = border,
                     ) {
                         Column {
                             BackgroundActions(
@@ -381,7 +377,7 @@ internal fun DetailStyleOptions(
     dividers: Boolean = false,
     onChange: (AnniversaryStyle) -> Unit,
 ) {
-    SettingControlRow(stringResource(R.string.countdown_shape)) {
+    SettingControlRow(stringResource(R.string.countdown_shape), enabled) {
         SettingSegments(
             labels = listOf(R.string.countdown_strip, R.string.countdown_rounded),
             selected = if (style.roundedCountdown) 1 else 0,
@@ -406,8 +402,7 @@ private fun BackgroundActions(
     onColor: () -> Unit,
     onPhoto: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    SettingControlRow(stringResource(R.string.change_background)) {
+    SettingControlRow(stringResource(R.string.change_background), enabled) {
         Row(optionPairModifier) {
             listOf(R.string.use_solid_background, R.string.use_photo_background).forEachIndexed { index, option ->
                 val isPhoto = index == 1
@@ -418,8 +413,7 @@ private fun BackgroundActions(
                     onClick = if (isPhoto) onPhoto else onColor,
                     modifier = Modifier.weight(1f).padding(start = start, end = end),
                     enabled = enabled,
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surfaceContainer),
-                    border = BorderStroke(1.dp, colors.primary),
+                    border = primaryButtonBorder(enabled),
                     contentPadding = PaddingValues(start = 12.dp - start, end = 12.dp - end, top = 8.dp, bottom = 8.dp),
                 ) { OptionLabel(option) }
             }
