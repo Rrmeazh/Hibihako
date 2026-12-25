@@ -21,7 +21,7 @@ internal const val defaultThemeColor = 0xFF3F654E.toInt()
 
 internal enum class ThemeMode { System, Light, Dark }
 internal enum class ThemeColorSource { Custom, Wallpaper }
-internal enum class HomeView { List, Grid, Calendar }
+internal enum class HomeView { Grid, List, Calendar }
 
 private val defaultThemeColorSource = ThemeColorSource.Wallpaper
 
@@ -104,7 +104,7 @@ internal class AppPreferences(context: Context) {
         UpdateSettings(enabled = values[autoCheckKey] ?: true, ignoredVersion = values[ignoredVersionKey])
     }
     val homeView = preferences.map { values ->
-        HomeView.entries.firstOrNull { it.name == values[homeViewKey] } ?: HomeView.List
+        HomeView.entries.firstOrNull { it.name == values[homeViewKey] } ?: HomeView.Grid
     }
     val historySource = preferences.map { values ->
         HistorySource.entries.firstOrNull { it.storageKey == values[historySourceKey] } ?: HistorySource.Baidu

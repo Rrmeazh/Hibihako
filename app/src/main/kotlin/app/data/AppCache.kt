@@ -8,7 +8,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal enum class CacheKind { Shares, History, Fonts, Restore, Other }
+internal enum class CacheKind { Shares, History, Other }
 
 internal data class CacheUsage(
     val sizes: Map<CacheKind, Long>,
@@ -25,7 +25,6 @@ internal class AppCache(
         const val shares = "shared_images"
         const val fonts = "fonts"
         const val restorePrefix = "restore-"
-        private val temporary = setOf(CacheKind.Shares, CacheKind.Fonts, CacheKind.Restore)
         private val mutex = Mutex()
         private val active = ConcurrentHashMap.newKeySet<File>()
 
@@ -39,7 +38,7 @@ internal class AppCache(
         suspend fun <T> withCacheFiles(block: () -> T): T = mutex.withLock { block() }
     }
 
-    suspend fun cleanAtStartup() = scan(temporary, startup = true)
+    suspend fun cleanAtStartup() = scan(startup = true)
 
     // Count remaining bytes during the same pass, including files that could not be deleted.
     suspend fun scan(clear: Set<CacheKind> = emptySet(), startup: Boolean = false): CacheUsage = mutex.withLock {
@@ -53,15 +52,17 @@ internal class AppCache(
                 return dir.listFiles() ?: emptyArray<File>().also { incomplete = true }
             }
 
-            fun visit(file: File, kind: CacheKind) {
+            fun visit(file: File, kind: CacheKind, temporary: Boolean = false) {
+                if (startup && !temporary) return
                 if (file in active || Files.isSymbolicLink(file.toPath())) return
                 if (file.name == ".nomedia" || file.name.endsWith(".lck") || file.name.endsWith(".lock")) return
+                val deleting = startup || kind in clear
                 if (file.isDirectory) {
-                    children(file).forEach { visit(it, kind) }
-                    if (kind in clear && kind != CacheKind.Other) file.delete()
+                    children(file).forEach { visit(it, kind, temporary) }
+                    if (deleting && temporary) file.delete()
                 } else if (file.isFile) {
                     val bytes = file.length()
-                    if (kind in clear) {
+                    if (deleting) {
                         if (file.delete()) {
                             removed += bytes
                             return
@@ -74,13 +75,9 @@ internal class AppCache(
             }
 
             children(cacheDir).forEach { file ->
-                val kind = when {
-                    file.name == shares -> CacheKind.Shares
-                    file.name == fonts -> CacheKind.Fonts
-                    file.name.startsWith(restorePrefix) -> CacheKind.Restore
-                    else -> CacheKind.Other
-                }
-                if (!startup || kind in temporary) visit(file, kind)
+                val share = file.name == shares
+                val temporary = share || file.name == fonts || file.name.startsWith(restorePrefix)
+                visit(file, if (share) CacheKind.Shares else CacheKind.Other, temporary)
             }
             if (!startup) {
                 // Only the history AtomicFiles are disposable under filesDir.

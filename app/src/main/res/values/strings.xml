@@ -114,8 +114,6 @@
     <string name="cannot_open_link">无法打开链接</string>
     <string name="cache_management">缓存管理</string>
     <string name="cache_shares">分享图片</string>
-    <string name="cache_fonts">字体预览</string>
-    <string name="cache_restore">备份恢复临时文件</string>
     <string name="cache_other">其他缓存</string>
     <string name="cache_clear">清理所选缓存</string>
     <string name="cache_clearing">正在清理…</string>

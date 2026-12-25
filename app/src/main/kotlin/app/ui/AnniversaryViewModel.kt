@@ -132,7 +132,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     val appearance = preferences.appearance
         .stateIn(viewModelScope, SharingStarted.Eagerly, Appearance())
     val historySource = preferences.historySource.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val homeView = preferences.homeView.stateIn(viewModelScope, SharingStarted.Eagerly, HomeView.List)
+    val homeView = preferences.homeView.stateIn(viewModelScope, SharingStarted.Eagerly, HomeView.Grid)
 
     val installedVersion by lazy {
         application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty()

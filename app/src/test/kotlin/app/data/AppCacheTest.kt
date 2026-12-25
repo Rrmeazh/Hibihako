@@ -97,6 +97,11 @@ class AppCacheTest {
             AppCache.release(draft)
             AppCache.release(restore)
         }
-        assertEquals(8L, cache.cleanAtStartup().removed)
+        val share = sample("cache/shared_images/preview.png")
+        assertEquals(8L, cache.scan().sizes[CacheKind.Other])
+        assertEquals(8L, cache.scan(setOf(CacheKind.Other)).removed)
+        assertFalse(draft.exists())
+        assertFalse(restore.exists())
+        assertTrue(share.exists())
     }
 }

@@ -2,15 +2,15 @@ package io.hibihako.app.ui
 
 import android.text.format.Formatter
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MultiChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import io.hibihako.app.data.AppCache
@@ -36,11 +35,10 @@ import kotlinx.coroutines.launch
 private val CacheKind.label get() = when (this) {
     CacheKind.Shares -> R.string.cache_shares
     CacheKind.History -> R.string.history_on_this_day
-    CacheKind.Fonts -> R.string.cache_fonts
-    CacheKind.Restore -> R.string.cache_restore
     CacheKind.Other -> R.string.cache_other
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CacheSettings(cache: AppCache) {
     val context = LocalContext.current
@@ -60,30 +58,28 @@ internal fun CacheSettings(cache: AppCache) {
         leadingIcon = painterResource(R.drawable.ic_settings_cache),
         expanded = expanded,
         selectedValue = sizes?.let { size(it.values.sum()) },
+        contentIndent = 0.dp,
         toggleEnabled = !clearing,
         onToggle = { expanded = !expanded },
     ) {
         val colors = MaterialTheme.colorScheme
         val targets = selected.filterTo(mutableSetOf()) { (sizes?.get(it) ?: 0L) > 0 }
-        for ((kind, bytes) in sizes.orEmpty()) {
-            val enabled = !clearing && bytes > 0
-            val checked = kind in targets
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .toggleable(checked, enabled = enabled, role = Role.Checkbox) {
-                        selected = if (it) selected + kind else selected - kind
+        MultiChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            CacheKind.entries.forEachIndexed { index, kind ->
+                val bytes = sizes?.get(kind) ?: 0L
+                SegmentedButton(
+                    checked = kind in targets,
+                    onCheckedChange = { selected = if (it) selected + kind else selected - kind },
+                    enabled = !clearing && bytes > 0,
+                    shape = SegmentedButtonDefaults.itemShape(index, CacheKind.entries.size),
+                    colors = selectionSegmentColors(),
+                    icon = {},
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        OptionLabel(kind.label)
+                        Text(size(bytes), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    stringResource(kind.label),
-                    Modifier.weight(1f),
-                    color = if (enabled) colors.onSurface else colors.disabledContentColor,
-                )
-                Text(size(bytes), color = if (enabled) colors.onSurfaceVariant else colors.disabledContentColor)
-                Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+                }
             }
         }
         if (usage?.incomplete == true) {

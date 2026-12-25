@@ -102,8 +102,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.hibihako.app.R
@@ -255,19 +258,23 @@ internal fun ThemeSettings(
 private fun HomeTitleSetting(title: String?, onSave: (String) -> Unit) {
     val label = stringResource(R.string.home_title_setting)
     val default = stringResource(R.string.home_title)
-    var draft by rememberSaveable { mutableStateOf<String?>(null) }
-    SettingsItem(label, onClick = { draft = title.orEmpty() }, selectedValue = title ?: default) {
+    val current = title ?: default
+    var editing by rememberSaveable { mutableStateOf(false) }
+    SettingsItem(label, onClick = { editing = true }, selectedValue = current) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
     }
-    val name = draft ?: return
+    if (!editing) return
+    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(current, selection = TextRange(current.length)))
+    }
     val focus = remember { FocusRequester() }
     AlertDialog(
-        onDismissRequest = { draft = null },
+        onDismissRequest = { editing = false },
         title = { Text(label) },
         text = {
             OutlinedTextField(
                 value = name,
-                onValueChange = { draft = it.replace('\n', ' ').replace('\r', ' ') },
+                onValueChange = { name = it.copy(text = it.text.replace('\n', ' ').replace('\r', ' ')) },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 singleLine = true,
                 placeholder = { Text(default) },
@@ -277,12 +284,12 @@ private fun HomeTitleSetting(title: String?, onSave: (String) -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = {
-                onSave(name)
-                draft = null
+                if (name.text != current) onSave(name.text)
+                editing = false
             }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
-            TextButton(onClick = { draft = null }) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) }
         },
     )
 }
@@ -354,6 +361,7 @@ internal fun SettingsSection(
     onToggle: () -> Unit,
     toggleEnabled: Boolean = true,
     selectedValue: String? = null,
+    contentIndent: Dp = settingsIconSize + settingsIconGap,
     content: @Composable () -> Unit,
 ) {
     val description = stringResource(if (expanded) R.string.settings_expanded else R.string.settings_collapsed)
@@ -374,7 +382,7 @@ internal fun SettingsSection(
                 )
             }
             AnimatedVisibility(visible = expanded) {
-                Column(Modifier.fillMaxWidth().padding(start = settingsIconSize + settingsIconGap, bottom = 6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(start = contentIndent, bottom = 6.dp)) {
                     content()
                 }
             }
