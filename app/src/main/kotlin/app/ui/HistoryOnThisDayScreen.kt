@@ -12,24 +12,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,7 +48,6 @@ internal val HistorySource.label: Int
         HistorySource.XiaoXiao -> R.string.history_source_xiaoxiao
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HistoryOnThisDayScreen(
     date: LocalDate,
@@ -82,17 +73,7 @@ internal fun HistoryOnThisDayScreen(
 
     Scaffold(
         containerColor = colors.background,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.history_on_this_day)) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
-            )
-        },
+        topBar = { ContentTopBar(R.string.history_on_this_day, onBack) },
     ) { insets ->
         val current = result
         val content = Modifier.fillMaxSize().padding(insets)
@@ -100,8 +81,11 @@ internal fun HistoryOnThisDayScreen(
             current == null || source == null -> Box(content, contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            current.isFailure -> Box(content.padding(24.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            current.isFailure -> Box(
+                content.padding(horizontal = contentHorizontalPadding, vertical = spacingExtraLarge),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(Modifier.contentWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         stringResource(R.string.history_load_failed, stringResource(source.label)),
                         color = colors.error,
@@ -130,11 +114,15 @@ private fun HistoryList(date: LocalDate, source: HistorySource, events: List<His
     }
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+            start = contentHorizontalPadding, end = contentHorizontalPadding,
+            top = spacingSmall, bottom = spacingExtraLarge,
+        ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(cardGap),
     ) {
         item {
-            Column {
+            Column(Modifier.contentWidth()) {
                 Text(date.format(anniversaryDateFormatter), style = type.titleMedium)
                 TextButton(
                     onClick = {
@@ -149,17 +137,17 @@ private fun HistoryList(date: LocalDate, source: HistorySource, events: List<His
             }
         }
         if (events.isEmpty()) {
-            item { Text(stringResource(R.string.history_empty), color = colors.onSurfaceVariant) }
+            item { Text(stringResource(R.string.history_empty), Modifier.contentWidth(), color = colors.onSurfaceVariant) }
         }
         items(events) { event ->
             Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, colors.outlineVariant),
+                modifier = Modifier.contentWidth(),
+                shape = RoundedCornerShape(smallCardCornerRadius),
+                border = BorderStroke(outlineWidth, colors.outlineVariant),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(horizontal = spacingLarge, vertical = rowVerticalPadding),
+                    verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
                 ) {
                     event.year?.let { year ->
                         val label = if (year < 0) stringResource(R.string.history_bce_year, -year.toLong())

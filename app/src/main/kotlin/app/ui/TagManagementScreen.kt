@@ -13,13 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -29,8 +27,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,11 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import io.hibihako.app.data.TagEntity
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TagManagementScreen(
     tags: List<TagEntity>,
@@ -76,28 +70,19 @@ internal fun TagManagementScreen(
     Scaffold(
         containerColor = colors.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.tag_management)) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
-                navigationIcon = {
-                    IconButton(onClick = onBack, enabled = editable) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
-                actions = {
-                    IconButton(
-                        enabled = editable,
-                        onClick = {
-                            editingId = null
-                            name = ""
-                            onClearStatus()
-                            showEditor = true
-                        },
-                    ) {
-                        Icon(Icons.Default.Add, stringResource(R.string.add_tag))
-                    }
-                },
-            )
+            ContentTopBar(R.string.tag_management, onBack, backEnabled = editable) {
+                IconButton(
+                    enabled = editable,
+                    onClick = {
+                        editingId = null
+                        name = ""
+                        onClearStatus()
+                        showEditor = true
+                    },
+                ) {
+                    Icon(Icons.Default.Add, stringResource(R.string.add_tag))
+                }
+            }
         },
     ) { insets ->
         if (tags.isEmpty()) {
@@ -107,20 +92,27 @@ internal fun TagManagementScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(insets),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = contentHorizontalPadding, vertical = spacingLarge),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(tagManagementGap),
             ) {
                 items(tags, key = { it.id }) { tag ->
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, colors.outlineVariant),
+                        modifier = Modifier.contentWidth(),
+                        shape = RoundedCornerShape(smallCardCornerRadius),
+                        border = BorderStroke(outlineWidth, colors.outlineVariant),
                     ) {
                         Row(
-                            modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                            modifier = Modifier.padding(
+                                start = spacingLarge, end = tagActionEndPadding,
+                                top = spacingSmall, bottom = spacingSmall,
+                            ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
+                            ) {
                                 Text(tag.name, style = MaterialTheme.typography.titleMedium)
                                 Text(
                                     stringResource(R.string.tag_anniversary_count, tagCounts[tag.name] ?: 0),
@@ -209,7 +201,7 @@ internal fun TagManagementScreen(
             onDismissRequest = { if (editable) closeConfirmation() },
             title = { Text(stringResource(R.string.delete_tag)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacingSmall)) {
                     Text(stringResource(R.string.confirm_delete_tag, tag.name))
                     if (status == TagEditStatus.Failed) {
                         Text(stringResource(R.string.tag_change_failed), color = colors.error)

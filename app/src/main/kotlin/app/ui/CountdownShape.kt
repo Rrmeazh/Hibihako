@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 
 internal data class ListCountdownShape(private val distance: Long) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
@@ -16,8 +15,12 @@ internal data class ListCountdownShape(private val distance: Long) : Shape {
         if (distance == 0L) {
             path.addRoundRect(0f, 0f, width, height, height / 2, height / 2, Path.Direction.CW)
         } else {
-            // Keep the notch inside the 12 dp text padding at large font scales.
-            val depth = minOf(height * 0.36f, width * 0.10f, with(density) { 10.dp.toPx() })
+            // Keep the notch inside the text padding at large font scales.
+            val depth = minOf(
+                height * arrowHeightFraction,
+                width * arrowWidthFraction,
+                with(density) { arrowMaxDepth.toPx() },
+            )
             val tip = if (distance > 0) width else 0f
             val tail = width - tip
             val shoulder = if (distance > 0) width - depth else depth
@@ -35,11 +38,11 @@ internal data class ListCountdownShape(private val distance: Long) : Shape {
 
 internal data class CountdownShape(private val distance: Long, val rounded: Boolean) {
     fun inset(width: Float, height: Float): Float =
-        if (rounded || distance == 0L) 0f else minOf(height * 0.52f, width * 0.14f)
+        if (rounded || distance == 0L) 0f else minOf(height * stripInsetHeightFraction, width * stripInsetWidthFraction)
 
     fun path(width: Float, height: Float): Path = Path().apply {
         if (rounded) {
-            val radius = height * 0.14f
+            val radius = height * panelCornerFraction
             addRoundRect(0f, 0f, width, height, radius, radius, Path.Direction.CW)
             return@apply
         }
@@ -49,8 +52,8 @@ internal data class CountdownShape(private val distance: Long, val rounded: Bool
         // Cut two parallel chevrons through the strip so photos show through as well.
         fillType = Path.FillType.EVEN_ODD
         val side = inset(width, height)
-        val stroke = side * 0.24f
-        val depth = side * 0.56f
+        val stroke = side * stripStrokeFraction
+        val depth = side * stripDepthFraction
         fun cutout(start: Float) {
             val edge = start + if (distance > 0) 0f else depth
             val point = start + if (distance > 0) depth else 0f

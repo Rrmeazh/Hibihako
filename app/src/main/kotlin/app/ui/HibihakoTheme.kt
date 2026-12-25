@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
@@ -87,7 +86,7 @@ internal val ColorScheme.disabledContentColor get() = onSurface.copy(alpha = 0.3
 @Composable
 internal fun primaryButtonBorder(enabled: Boolean = true): BorderStroke {
     val colors = MaterialTheme.colorScheme
-    return BorderStroke(1.dp, if (enabled) colors.primary else colors.disabledButtonColor)
+    return BorderStroke(outlineWidth, if (enabled) colors.primary else colors.disabledButtonColor)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

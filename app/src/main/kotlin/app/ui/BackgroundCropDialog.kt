@@ -79,7 +79,7 @@ internal fun BackgroundCropDialog(
     val currentPhoto = source?.takeIf { it.uri == uri }
     val photo = currentPhoto?.photo
     val bitmap = photo?.bitmap
-    val maxPreviewSize = minOf(360.dp, LocalConfiguration.current.screenHeightDp.dp * 0.52f)
+    val maxPreviewSize = minOf(cropPreviewMaxSize, LocalConfiguration.current.screenHeightDp.dp * cropPreviewHeightFraction)
     val previewLabel = stringResource(R.string.crop_background_preview)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -88,7 +88,7 @@ internal fun BackgroundCropDialog(
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(spacingSmall),
             ) {
                 if (bitmap != null) {
                     val photo = remember(bitmap) { bitmap.asImageBitmap() }
@@ -121,8 +121,8 @@ internal fun BackgroundCropDialog(
                         for (division in 1..2) {
                             val x = size.width * division / 3f
                             val y = size.height * division / 3f
-                            drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                            drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                            drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), outlineWidth.toPx())
+                            drawLine(gridColor, Offset(0f, y), Offset(size.width, y), outlineWidth.toPx())
                         }
                     }
                     Text(

@@ -64,7 +64,7 @@ internal fun CacheSettings(cache: AppCache) {
     ) {
         val colors = MaterialTheme.colorScheme
         val targets = selected.filterTo(mutableSetOf()) { (sizes?.get(it) ?: 0L) > 0 }
-        MultiChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        MultiChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = spacingLarge)) {
             CacheKind.entries.forEachIndexed { index, kind ->
                 val bytes = sizes?.get(kind) ?: 0L
                 SegmentedButton(
@@ -85,13 +85,13 @@ internal fun CacheSettings(cache: AppCache) {
         if (usage?.incomplete == true) {
             Text(
                 stringResource(R.string.cache_incomplete),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = spacingLarge, vertical = spacingExtraSmall),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
         }
         Button(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacingLarge, vertical = spacingSmall),
             enabled = !clearing && targets.isNotEmpty(),
             onClick = {
                 clearing = true

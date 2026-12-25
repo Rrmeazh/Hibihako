@@ -24,16 +24,13 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,8 +40,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,13 +66,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.hibihako.app.R
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AnniversaryDetailScreen(
     record: AnniversaryCardData?,
@@ -135,23 +127,14 @@ internal fun AnniversaryDetailScreen(
     Scaffold(
         containerColor = colors.background,
         topBar = {
-            TopAppBar(
-                title = {},
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
-                navigationIcon = {
-                    IconButton(
-                        onClick = { if (editingNote) leaveNote() else onBack() },
-                        enabled = !savingNote,
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onEdit, enabled = record != null && !savingNote) {
-                        Icon(Icons.Default.Edit, stringResource(R.string.edit_anniversary))
-                    }
-                },
-            )
+            ContentTopBar(
+                onBack = { if (editingNote) leaveNote() else onBack() },
+                backEnabled = !savingNote,
+            ) {
+                IconButton(onClick = onEdit, enabled = record != null && !savingNote) {
+                    Icon(Icons.Default.Edit, stringResource(R.string.edit_anniversary))
+                }
+            }
         },
     ) { insets ->
         if (record == null) {
@@ -165,7 +148,7 @@ internal fun AnniversaryDetailScreen(
             Box(
                 modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
                     .imePadding().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                    .padding(horizontal = contentHorizontalPadding, vertical = spacingLarge),
                 // Center on the full screen while keeping the top bar clear on short displays.
                 contentAlignment = Alignment { size, space, _ ->
                     IntOffset(
@@ -175,9 +158,9 @@ internal fun AnniversaryDetailScreen(
                 },
             ) {
                 Surface(
-                    modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    border = BorderStroke(1.dp, colors.outlineVariant),
+                    modifier = Modifier.contentWidth(),
+                    shape = RoundedCornerShape(detailCornerRadius),
+                    border = BorderStroke(outlineWidth, colors.outlineVariant),
                 ) {
                     Column {
                         Box(
@@ -207,7 +190,7 @@ internal fun AnniversaryDetailScreen(
                         if (backgroundPhotoFailed && !showingNoteFace) {
                             Text(
                                 stringResource(R.string.background_unavailable),
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = spacingLarge, vertical = spacingSmall),
                                 color = colors.onSurfaceVariant,
                             )
                         }
@@ -243,11 +226,11 @@ private fun RowScope.DetailAction(@StringRes label: Int, icon: Painter, enabled:
     Column(
         modifier = Modifier.weight(1f).fillMaxHeight()
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .padding(horizontal = spacingExtraSmall, vertical = rowVerticalPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(spacingExtraSmall, Alignment.CenterVertically),
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint)
+        Icon(icon, contentDescription = null, modifier = Modifier.size(actionIconSize), tint = tint)
         Text(stringResource(label), color = tint, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
@@ -270,10 +253,10 @@ private fun AnniversaryNoteEditor(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize().padding(notePadding),
+        verticalArrangement = Arrangement.spacedBy(spacingSmall),
     ) {
-        Text(stringResource(R.string.anniversary_note), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.anniversary_note), fontSize = noteTitleSize, fontWeight = FontWeight.Bold)
         OutlinedTextField(
             value = note,
             onValueChange = onNoteChange,

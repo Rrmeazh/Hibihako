@@ -55,7 +55,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import java.util.Locale
 import kotlin.math.PI
@@ -68,7 +67,6 @@ private val wheelColors = listOf(
     Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red,
 )
 private val saturationColors = listOf(Color.White, Color.White.copy(alpha = 0f))
-private val wheelThumbRadius = 9.dp
 
 internal class ColorPickerState(initialHsv: FloatArray, initialHex: String) {
     var hsv by mutableStateOf(initialHsv)
@@ -116,7 +114,7 @@ internal fun ColorPickerDialog(
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(spacingMedium),
             ) {
                 ColorPickerControls(picker)
                 extraControls()
@@ -138,7 +136,7 @@ internal fun ColorPickerControls(picker: ColorPickerState) {
     val hsv = picker.hsv
     val invalid = picker.hex.isNotBlank() && picker.color == null
     val shownColor = picker.shownColor
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(spacingMedium)) {
         OutlinedTextField(
             value = picker.hex,
             onValueChange = picker::setHexValue,
@@ -146,8 +144,8 @@ internal fun ColorPickerControls(picker: ColorPickerState) {
             label = { Text(stringResource(R.string.theme_color_hex)) },
             leadingIcon = {
                 Box(
-                    Modifier.size(24.dp).background(Color(shownColor), CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                    Modifier.size(colorSwatchSize).background(Color(shownColor), CircleShape)
+                        .border(outlineWidth, MaterialTheme.colorScheme.outline, CircleShape),
                 )
             },
             keyboardOptions = KeyboardOptions(
@@ -166,7 +164,7 @@ internal fun ColorPickerControls(picker: ColorPickerState) {
             hue = hsv[0],
             saturation = hsv[1],
             selectedColor = Color(shownColor),
-            modifier = Modifier.size(228.dp).align(Alignment.CenterHorizontally),
+            modifier = Modifier.size(colorWheelSize).align(Alignment.CenterHorizontally),
             onChange = { hue, saturation -> picker.updateColor(floatArrayOf(hue, saturation, hsv[2])) },
         )
         Column {
@@ -250,8 +248,13 @@ private fun ColorWheel(
         val radians = hue * PI.toFloat() / 180f
         val position = center + Offset(cos(radians), sin(radians)) * (radius * saturation)
         drawCircle(Color.Black, radius = thumb, center = position)
-        drawCircle(selectedColor, radius = thumb - 1.dp.toPx(), center = position)
-        drawCircle(Color.White, radius = thumb - 2.dp.toPx(), center = position, style = Stroke(1.5.dp.toPx()))
+        drawCircle(selectedColor, radius = thumb - wheelThumbInset.toPx(), center = position)
+        drawCircle(
+            Color.White,
+            radius = thumb - wheelRingInset.toPx(),
+            center = position,
+            style = Stroke(wheelRingWidth.toPx()),
+        )
     }
 }
 

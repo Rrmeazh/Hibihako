@@ -73,10 +73,12 @@ internal class CardRenderer(
     private val width = 1080f
     private val scale = side / width
     private val center = width / 2
-    private val textScale = if (compact) 1f else 1.20f
-    // Grid font sizes are proportions of a nominal 180-unit square, independent of font scale.
-    private val gridUnit = width / 180f
-    private val margin = if (compact) 12 * gridUnit else width * 0.09f
+
+    // Round to Canvas precision only after scaling to avoid shifting glyph edges.
+    private fun scaled(compactFraction: Double, standardFraction: Double, base: Float = width) =
+        (base * (if (compact) compactFraction else standardFraction)).toFloat()
+
+    private val margin = scaled(compactMarginFraction, standardMarginFraction)
     private val contentWidth = width - 2 * margin
     private val foreground = card.background.foreground(Color(card.textColor))
     private val custom = card.background.isCustom
@@ -89,13 +91,13 @@ internal class CardRenderer(
     }
     private val bounds = RectF(0f, 0f, width, width)
 
-    private val titleSize = if (compact) homeEventNameSize.value * gridUnit else width / 18 * textScale
+    private val titleSize = scaled(compactTitleFraction, standardTitleFraction)
     private val title = run {
         val titlePaint = card.textPaint(textColor, titleSize, medium = !compact)
         val text = SpannableStringBuilder(card.title)
         if (!compact && card.direction != null) {
             text.append(' ')
-            text.append(card.direction, RelativeSizeSpan(16f / 24f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text.append(card.direction, RelativeSizeSpan(standardDirectionScale), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         StaticLayout.Builder.obtain(text, 0, text.length, titlePaint, contentWidth.roundToInt())
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
@@ -104,26 +106,28 @@ internal class CardRenderer(
             .setEllipsize(TextUtils.TruncateAt.END)
             .build()
     }
-    private val titleHeight = if (compact) maxOf(title.height.toFloat(), titleSize * 1.5f) else title.height.toFloat()
-    private val dateSize = if (compact) homeEventDateSize.value * gridUnit else width / 24 * textScale
+    private val titleHeight = if (compact) {
+        maxOf(title.height.toFloat(), titleSize * compactTitleHeightScale)
+    } else title.height.toFloat()
+    private val dateSize = scaled(compactDateFraction, standardDateFraction)
     private val datePaint = card.textPaint(if (compact) card.dateColor else textColor, dateSize).apply {
         val measured = measureText(card.date)
         if (measured > contentWidth) textSize *= contentWidth / measured
     }
     private val dateBounds = Rect().also { datePaint.getTextBounds(card.date, 0, card.date.length, it) }
     private val dateHeight = maxOf(dateSize, dateBounds.height().toFloat())
-    private val tagPadding = if (compact) 9 * gridUnit else width * 0.032f
+    private val tagPadding = scaled(compactTagPaddingFraction, standardTagPaddingFraction)
     private val tagPaint = card.textPaint(
         card.tagColors.text.toArgb(),
-        if (compact) 11 * gridUnit else width / 30 * textScale,
+        scaled(compactTagFraction, standardTagFraction),
         medium = true,
     )
     private val tag = card.tag?.let {
-        val maxWidth = minOf(contentWidth - 2 * tagPadding, width * 0.7f)
+        val maxWidth = minOf(contentWidth - 2 * tagPadding, width * squareTagWidthFraction)
         TextUtils.ellipsize(it, tagPaint, maxWidth, TextUtils.TruncateAt.END).toString()
     }
-    private val tagHeight = if (tag == null) 0f else tagPaint.textSize * 2
-    private val iconSize = if (card.brandName == null) 0 else (width / 18 * textScale).roundToInt()
+    private val tagHeight = if (tag == null) 0f else tagPaint.textSize * squareTagHeightScale
+    private val iconSize = if (card.brandName == null) 0 else titleSize.roundToInt()
     private val layout = AnniversaryCardLayout(card.mode, width, titleHeight, dateHeight, tagHeight, iconSize.toFloat())
 
     private val panelWidth = if (card.countdownShape.rounded) contentWidth else width
@@ -132,20 +136,25 @@ internal class CardRenderer(
     }
     private val countdown = run {
         val inset = card.countdownShape.inset(panelWidth, layout.panelHeight)
-        val available = panelWidth - 2 * inset - width * 0.03f
-        val size = minOf(width * 0.2f, layout.panelHeight * 0.56f) * textScale
+        val available = panelWidth - 2 * inset - width * countdownInsetFraction
+        val size = minOf(
+            scaled(compactCountdownSideFraction, standardCountdownSideFraction),
+            scaled(compactCountdownHeightFraction, standardCountdownHeightFraction, base = layout.panelHeight),
+        )
         CountdownText(card, if (custom) textColor else card.panelTextColor, size, available, layout.panelHeight)
     }
     private val tagHalfWidth = tagPaint.measureText(tag.orEmpty()) / 2 + tagPadding
     private val drawBrand: (Canvas.() -> Unit)? = card.brandName?.let { label ->
-        val brandPaint = card.textPaint(textColor, width * 0.032f * textScale, medium = true)
-        val iconGap = brandPaint.textSize / 2
+        val brandPaint = card.textPaint(textColor, width * brandTextFraction, medium = true)
+        val iconGap = brandPaint.textSize * brandIconGapScale
         val name = TextUtils.ellipsize(label, brandPaint, contentWidth - iconSize - iconGap, TextUtils.TruncateAt.END).toString()
         val nameWidth = brandPaint.measureText(name)
         val start = ((width - iconSize - iconGap - nameWidth) / 2).roundToInt()
         val top = layout.brandTop.roundToInt()
         val icon = card.customIcon?.let {
-            RoundedBitmapDrawableFactory.create(context.resources, it).apply { cornerRadius = iconSize / 4f }
+            RoundedBitmapDrawableFactory.create(context.resources, it).apply {
+                cornerRadius = iconSize * (appIconCornerPercent / 100f)
+            }
         } ?: context.applicationInfo.loadIcon(context.packageManager).mutate()
         icon.setBounds(start, top, start + iconSize, top + iconSize)
         fun Canvas.() {
@@ -190,7 +199,7 @@ private class CountdownText(card: CardOptions, color: Int, size: Float, width: F
     private val prefix = if (card.unit != null) "${card.direction} " else ""
     private val suffix = card.unit?.let { " $it" }.orEmpty()
     private val digits = card.textPaint(color, size, medium = true)
-    private val label = card.textPaint(color, size / 2)
+    private val label = card.textPaint(color, size * countdownLabelScale)
     private val numberWidth: Float
     private val prefixWidth: Float
     private val totalWidth: Float

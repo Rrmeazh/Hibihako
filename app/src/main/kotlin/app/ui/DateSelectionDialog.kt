@@ -94,16 +94,16 @@ internal fun DateField(
             keyboard?.hide()
             choosingDate = true
         },
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (grouped) 56.dp else 0.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (grouped) fieldMinHeight else 0.dp)
             .semantics { contentDescription = "$fieldName $value" },
         enabled = enabled,
         shape = if (grouped) RectangleShape else CircleShape,
         border = if (grouped) null else primaryButtonBorder(enabled),
-        contentPadding = if (grouped) PaddingValues(horizontal = 16.dp) else ButtonDefaults.ContentPadding,
+        contentPadding = if (grouped) PaddingValues(horizontal = spacingLarge) else ButtonDefaults.ContentPadding,
     ) {
         if (grouped) {
             Text(fieldName, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
-            Text(value, Modifier.weight(1f).padding(start = 8.dp), textAlign = TextAlign.End)
+            Text(value, Modifier.weight(1f).padding(start = spacingSmall), textAlign = TextAlign.End)
         } else {
             Text(value, textAlign = TextAlign.Center)
         }
@@ -177,7 +177,7 @@ private fun DateWheels(
     dayCycle: DayWheelCycle,
 ) {
     val rowHeight = with(LocalDensity.current) {
-        maxOf(48.dp, MaterialTheme.typography.titleLarge.lineHeight.toDp() + 8.dp)
+        maxOf(dateWheelMinRowHeight, MaterialTheme.typography.titleLarge.lineHeight.toDp() + spacingSmall)
             .roundToPx().toDp()
     }
     val yearLabel = stringResource(R.string.date_wheel_year)
@@ -185,7 +185,7 @@ private fun DateWheels(
     val dayLabel = stringResource(R.string.date_wheel_day)
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
     ) {
         Row(Modifier.fillMaxWidth()) {
             for (label in listOf(yearLabel, monthLabel, dayLabel)) {
@@ -195,7 +195,7 @@ private fun DateWheels(
         Box(Modifier.fillMaxWidth()) {
             Box(
                 Modifier.align(Alignment.Center).fillMaxWidth().height(rowHeight)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)),
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(dateWheelRadius)),
             )
             Row(Modifier.fillMaxWidth()) {
                 DateWheel(Modifier.weight(1f), year, years.last - years.first + 1, yearLabel, rowHeight) {

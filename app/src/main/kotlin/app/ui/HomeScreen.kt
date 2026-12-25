@@ -76,8 +76,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -109,14 +107,7 @@ internal data class AnniversaryCardData(
 internal val anniversaryDateFormatter =
     DateTimeFormatter.ofPattern("uuuu年M月d日 EEEE", Locale.SIMPLIFIED_CHINESE)
 
-internal val homeEventNameSize = 16.sp
-internal val homeEventDateSize = 12.sp
-
 private const val untaggedFilterId = 0L
-private val anniversaryCardSidePadding = 20.dp
-private val homeBarHeight = 48.dp
-private val homeActionButtonWidth = 52.dp
-private val homeBarIconSize = 24.dp
 
 private enum class CardPage { Style, Share }
 
@@ -464,17 +455,17 @@ internal fun HomeScreen(
     Scaffold(
         containerColor = colors.background,
         topBar = {
-            BoxWithConstraints {
-                val tagMaxWidth = minOf(maxWidth * 0.38f, 168.dp)
+            BoxWithConstraints(Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets).homeBarWidth()) {
+                val tagMaxWidth = minOf(maxWidth, contentMaxWidth) * tagWidthFraction
                 TopAppBar(
-                    expandedHeight = homeBarHeight,
+                    expandedHeight = barHeight,
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(spacingSmall),
                         ) {
-                            AppIcon(Modifier.size(32.dp))
+                            AppIcon(Modifier.size(appIconSize))
                             Text(
                                 text = homeTitle,
                                 fontWeight = FontWeight.Normal,
@@ -497,11 +488,11 @@ internal fun HomeScreen(
                         }) {
                             // Account for the inset around the magnifying glass in the vector.
                             val labelSize = MaterialTheme.typography.titleLarge.fontSize
-                            val iconSize = with(LocalDensity.current) { labelSize.toDp() * 1.32f }
+                            val iconSize = with(LocalDensity.current) { labelSize.toDp() * searchIconScale }
                             Icon(
                                 Icons.Default.Search,
                                 stringResource(R.string.search),
-                                Modifier.size(iconSize).offset(y = 1.dp),
+                                Modifier.size(iconSize).offset(y = searchIconOffset),
                             )
                         }
                     },
@@ -511,8 +502,8 @@ internal fun HomeScreen(
         bottomBar = {
             Surface(modifier = Modifier.imePadding(), color = colors.surfaceContainer) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-                        .height(homeBarHeight).padding(horizontal = 4.dp),
+                    modifier = Modifier.windowInsetsPadding(BottomAppBarDefaults.windowInsets).homeBarWidth()
+                        .height(barHeight).padding(horizontal = spacingExtraSmall),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -533,40 +524,45 @@ internal fun HomeScreen(
             }
         },
     ) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets)) {
-            AnimatedVisibility(visible = showingSearch) {
-                AnniversarySearchField(
-                    query = searchQuery,
-                    active = showingSearch,
-                    onQueryChange = onSearchQueryChange,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = anniversaryCardSidePadding, vertical = 8.dp),
-                )
-            }
-            val listModifier = Modifier.fillMaxWidth().weight(1f)
-            if (filteredRecords.isEmpty() && (homeView != HomeView.Calendar || keyword.isNotEmpty())) {
-                Box(listModifier, contentAlignment = Alignment.Center) {
-                    val message = if (keyword.isEmpty()) R.string.no_anniversaries else R.string.no_search_results
-                    Text(stringResource(message), color = colors.onSurfaceVariant)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(insets)) {
+            val layout = HomeLayout(maxWidth, squares = homeView == HomeView.Grid)
+            Column(Modifier.fillMaxSize()) {
+                AnimatedVisibility(visible = showingSearch) {
+                    AnniversarySearchField(
+                        query = searchQuery,
+                        active = showingSearch,
+                        onQueryChange = onSearchQueryChange,
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(horizontal = layout.sidePadding, vertical = spacingSmall),
+                    )
                 }
-            } else if (homeView == HomeView.Calendar) {
-                AnniversaryCalendar(
-                    records = filteredRecords,
-                    today = today,
-                    selection = calendarSelection,
-                    onSelect = onCalendarSelect,
-                    listState = listState,
-                    onOpen = openRecord,
-                    modifier = listModifier,
-                )
-            } else {
-                AnniversaryCards(
-                    records = filteredRecords,
-                    homeView = homeView,
-                    today = today,
-                    listState = listState,
-                    onOpen = openRecord,
-                    modifier = listModifier,
-                )
+                val listModifier = Modifier.fillMaxWidth().weight(1f)
+                if (filteredRecords.isEmpty() && (homeView != HomeView.Calendar || keyword.isNotEmpty())) {
+                    Box(listModifier, contentAlignment = Alignment.Center) {
+                        val message = if (keyword.isEmpty()) R.string.no_anniversaries else R.string.no_search_results
+                        Text(stringResource(message), color = colors.onSurfaceVariant)
+                    }
+                } else if (homeView == HomeView.Calendar) {
+                    AnniversaryCalendar(
+                        records = filteredRecords,
+                        sideBySide = layout.columns == 2,
+                        today = today,
+                        selection = calendarSelection,
+                        onSelect = onCalendarSelect,
+                        listState = listState,
+                        onOpen = openRecord,
+                        modifier = listModifier.padding(horizontal = layout.sidePadding),
+                    )
+                } else {
+                    AnniversaryCards(
+                        records = filteredRecords,
+                        layout = layout,
+                        today = today,
+                        listState = listState,
+                        onOpen = openRecord,
+                        modifier = listModifier,
+                    )
+                }
             }
         }
     }
@@ -586,9 +582,9 @@ private fun HomeActionButton(@StringRes label: Int, icon: Painter, onClick: (() 
     IconButton(
         onClick = { onClick?.invoke() },
         enabled = onClick != null,
-        modifier = Modifier.size(width = homeActionButtonWidth, height = homeBarHeight),
+        modifier = Modifier.size(barHeight),
     ) {
-        Icon(icon, contentDescription = stringResource(label), modifier = Modifier.size(homeBarIconSize))
+        Icon(icon, contentDescription = stringResource(label), modifier = Modifier.size(actionIconSize))
     }
 }
 
@@ -632,25 +628,24 @@ private fun ViewMenu(selected: HomeView, onChangeView: (HomeView) -> Unit) {
 @Composable
 private fun AnniversaryCards(
     records: List<AnniversaryCardData>,
-    homeView: HomeView,
+    layout: HomeLayout,
     today: LocalDate,
     listState: LazyGridState,
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val squares = homeView == HomeView.Grid
     LazyVerticalGrid(
-        columns = if (squares) GridCells.Adaptive(134.dp) else GridCells.Fixed(1),
+        columns = GridCells.Fixed(layout.columns),
         state = listState,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(cardGap),
         modifier = modifier,
         contentPadding = PaddingValues(
-            start = anniversaryCardSidePadding, end = anniversaryCardSidePadding, top = 12.dp, bottom = 24.dp,
+            start = layout.sidePadding, end = layout.sidePadding, top = cardGap, bottom = spacingExtraLarge,
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(cardGap),
     ) {
         items(records, key = { it.id }) { record ->
-            if (squares) {
+            if (layout.squares) {
                 AnniversarySquare(record, today, onClick = { onOpen(record.id) })
             } else {
                 AnniversaryCard(record, today, onClick = { onOpen(record.id) })
@@ -694,7 +689,7 @@ private fun TagSelector(
                 DropdownMenuItem(
                     text = { Text(tag ?: all, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = {
-                        Text(count.toString(), Modifier.widthIn(min = 24.dp), textAlign = TextAlign.End)
+                        Text(count.toString(), Modifier.widthIn(min = tagCountMinWidth), textAlign = TextAlign.End)
                     },
                     onClick = {
                         onSelectTag(tag)
@@ -710,20 +705,19 @@ private fun TagSelector(
 internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onClick: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    val eventLineHeight = 20.sp
     val distance = record.daysFrom(today)
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        shape = RoundedCornerShape(cardCornerRadius),
+        border = BorderStroke(outlineWidth, colors.outlineVariant),
     ) {
         Column(
             modifier = (if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = spacingLarge, vertical = rowVerticalPadding),
+            verticalArrangement = Arrangement.spacedBy(eventRowGap),
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(spacingMedium),
             ) {
                 Text(
                     record.name,
@@ -734,7 +728,10 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                     fontWeight = FontWeight.Normal,
                 )
                 CountdownSurface(ListCountdownShape(distance), Modifier.alignByBaseline()) {
-                    val countdownPadding = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                    val countdownPadding = Modifier.padding(
+                        horizontal = spacingMedium,
+                        vertical = badgeVerticalPadding,
+                    )
                     if (distance == 0L) {
                         Text(
                             stringResource(R.string.date_today),
@@ -746,7 +743,7 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                     } else {
                         Row(
                             modifier = countdownPadding,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(spacingExtraSmall),
                         ) {
                             Text(
                                 stringResource(if (distance > 0) R.string.date_future else R.string.date_past),
@@ -776,7 +773,7 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                 }
             }
             Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(spacingMedium),
             ) {
                 Text(
                     record.date.format(anniversaryDateFormatter),
@@ -813,9 +810,9 @@ private fun AnniversaryTag(tag: String?, modifier: Modifier = Modifier) {
     val colors = anniversaryTagColors(tag)
     Text(
         tag ?: stringResource(R.string.untagged),
-        modifier = modifier.widthIn(max = 128.dp)
-            .background(colors.fill, RoundedCornerShape(12.dp))
-            .padding(horizontal = 9.dp, vertical = 2.dp),
+        modifier = modifier.widthIn(max = listCardMinWidth * tagWidthFraction)
+            .background(colors.fill, RoundedCornerShape(eventTagRadius))
+            .padding(horizontal = eventTagPadding, vertical = badgeVerticalPadding),
         color = colors.text,
         style = MaterialTheme.typography.labelMedium,
         fontSize = homeEventDateSize,
@@ -830,8 +827,8 @@ private fun AnniversarySquare(record: AnniversaryCardData, today: LocalDate, onC
     Surface(
         onClick = onClick,
         modifier = Modifier.aspectRatio(1f),
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        shape = RoundedCornerShape(cardCornerRadius),
+        border = BorderStroke(outlineWidth, colors.outlineVariant),
     ) {
         AnniversaryCardPreview(
             options = anniversaryCardOptions(record, today, mode = CardMode.Compact),

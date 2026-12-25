@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import java.time.LocalDate
 
@@ -65,7 +64,7 @@ internal fun AnniversaryEditorDialog(
             onDismissRequest = { if (editable) cancelDeletion() },
             title = { Text(stringResource(R.string.delete_anniversary)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacingSmall)) {
                     Text(stringResource(R.string.confirm_delete_anniversary, record.name))
                     if (editStatus == EditStatus.Failed) {
                         Text(stringResource(R.string.delete_failed), color = MaterialTheme.colorScheme.error)
@@ -144,7 +143,7 @@ internal fun AnniversaryEditorDialog(
     val actions: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacingSmall),
         ) {
             val actionModifier = Modifier.weight(1f)
             if (onDelete != null) {
@@ -188,7 +187,7 @@ internal fun AnniversaryEditorDialog(
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacingMedium),
                 ) { fields() }
             },
             confirmButton = actions,

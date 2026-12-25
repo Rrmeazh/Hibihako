@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,12 +34,12 @@ internal fun HomeBottomSheet(
             skipPartiallyExpanded = true,
             confirmValueChange = { it != SheetValue.Hidden || canDismiss },
         ),
-        sheetMaxWidth = 488.dp,
+        sheetMaxWidth = contentMaxWidth + contentHorizontalPadding * 2,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(start = contentHorizontalPadding, end = contentHorizontalPadding, bottom = spacingExtraLarge),
+            verticalArrangement = Arrangement.spacedBy(spacingMedium),
         ) {
             Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
             content()

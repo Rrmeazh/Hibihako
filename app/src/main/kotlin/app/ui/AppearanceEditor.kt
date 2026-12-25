@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -70,16 +69,15 @@ internal fun AppearanceEditor(
             }
         },
     ) {
-        val width = Modifier.widthIn(max = 440.dp).fillMaxWidth()
         Text(
             stringResource(hint),
-            modifier = width.padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacingSmall),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         content(enabled)
         Button(
-            modifier = width,
+            modifier = Modifier.fillMaxWidth(),
             enabled = enabled && canReset,
             onClick = onReset,
         ) { Text(stringResource(resetLabel)) }
@@ -94,8 +92,10 @@ internal fun AppearanceActions(
     onSave: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+            .padding(horizontal = contentHorizontalPadding, vertical = spacingMedium)
+            .wrapContentWidth().contentWidth(),
+        horizontalArrangement = Arrangement.spacedBy(spacingMedium),
     ) {
         OutlinedButton(
             onClick = onCancel,

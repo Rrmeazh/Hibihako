@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import java.time.DateTimeException
 import java.time.LocalDate
@@ -88,7 +87,9 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
                         value = daysInput,
                         onValueChange = { daysInput = it },
                         modifier = Modifier.fillMaxWidth(),
-                        leadingIcon = { Text(stringResource(R.string.date_calculator_days), Modifier.padding(start = 16.dp)) },
+                        leadingIcon = {
+                            Text(stringResource(R.string.date_calculator_days), Modifier.padding(start = spacingLarge))
+                        },
                         textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
                         placeholder = {
                             Text(stringResource(R.string.date_calculator_enter_days), Modifier.fillMaxWidth(), textAlign = TextAlign.End)
@@ -134,8 +135,8 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
 private fun CalculationInputs(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(cardCornerRadius),
+        border = BorderStroke(outlineWidth, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column { content() }
     }
@@ -144,19 +145,19 @@ private fun CalculationInputs(content: @Composable () -> Unit) {
 @Composable
 private fun DirectionRow(selected: DateDirection, onSelect: (DateDirection) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().selectableGroup().padding(horizontal = spacingLarge),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.date_calculator_direction), Modifier.weight(1f))
         DateDirection.entries.forEach { option ->
             Row(
-                Modifier.heightIn(min = 56.dp)
+                Modifier.heightIn(min = fieldMinHeight)
                     .selectable(selected == option, role = Role.RadioButton) { onSelect(option) }
-                    .padding(start = 16.dp),
+                    .padding(start = spacingLarge),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = selected == option, onClick = null)
-                Text(stringResource(option.label), Modifier.padding(start = 8.dp))
+                Text(stringResource(option.label), Modifier.padding(start = spacingSmall))
             }
         }
     }
@@ -182,13 +183,13 @@ private fun CalculationResult(text: String) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(smallCardCornerRadius),
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
     ) {
         Text(
             text,
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            modifier = Modifier.fillMaxWidth().padding(dateResultPadding),
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -62,6 +63,7 @@ internal data class CalendarSelection(val month: YearMonth, val day: Int? = null
 @Composable
 internal fun AnniversaryCalendar(
     records: List<AnniversaryCardData>,
+    sideBySide: Boolean,
     today: LocalDate,
     selection: CalendarSelection?,
     onSelect: (CalendarSelection) -> Unit,
@@ -77,13 +79,18 @@ internal fun AnniversaryCalendar(
     val selectedDay = selection?.day?.takeIf { it in byDay }
     val visible = byDay[selectedDay] ?: events
 
-    Column(modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
-        BoxWithConstraints {
-            // Leave room for events even with the keyboard open or in landscape.
-            val eventSpace = minOf(104.dp, maxHeight * 0.4f)
+    val calendar: @Composable (Modifier) -> Unit = { panelModifier ->
+        BoxWithConstraints(panelModifier) {
+            // Only the stacked layout needs to reserve height for the event list.
+            val eventSpace = if (sideBySide) 0.dp else minOf(calendarEventSpace, maxHeight * calendarEventFraction)
+            val availableHeight = maxHeight - eventSpace
+            // In short windows, scroll the square instead of flattening it.
+            val viewport = if (availableHeight < maxWidth) {
+                Modifier.heightIn(max = availableHeight).verticalScroll(rememberScrollState())
+            } else Modifier
             MonthPanel(
                 month = month,
-                dayHeight = (maxHeight * 0.06f).coerceIn(36.dp, 40.dp),
+                side = maxWidth,
                 today = today,
                 byDay = byDay,
                 selectedDay = selectedDay,
@@ -91,21 +98,23 @@ internal fun AnniversaryCalendar(
                     listState.requestScrollToItem(0)
                     onSelect(it)
                 },
-                modifier = Modifier.heightIn(max = maxHeight - eventSpace),
+                modifier = viewport.fillMaxWidth().aspectRatio(1f),
             )
         }
+    }
+    val eventList: @Composable (Modifier) -> Unit = { listModifier ->
         LazyVerticalGrid(
             columns = GridCells.Fixed(1),
             state = listState,
-            modifier = Modifier.weight(1f).padding(top = 12.dp),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = listModifier,
+            contentPadding = PaddingValues(bottom = spacingExtraLarge),
+            verticalArrangement = Arrangement.spacedBy(cardGap),
         ) {
             if (events.isEmpty()) {
                 item {
                     Text(
                         stringResource(R.string.calendar_no_events),
-                        modifier = Modifier.padding(top = 12.dp),
+                        modifier = Modifier.padding(top = cardGap),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
@@ -116,13 +125,26 @@ internal fun AnniversaryCalendar(
             }
         }
     }
+
+    val layout = modifier.padding(top = cardGap)
+    if (sideBySide) {
+        Row(layout, horizontalArrangement = Arrangement.spacedBy(cardGap)) {
+            calendar(Modifier.weight(1f))
+            eventList(Modifier.weight(1f))
+        }
+    } else {
+        Column(layout, verticalArrangement = Arrangement.spacedBy(cardGap)) {
+            calendar(Modifier.fillMaxWidth())
+            eventList(Modifier.weight(1f).fillMaxWidth())
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MonthPanel(
     month: YearMonth,
-    dayHeight: Dp,
+    side: Dp,
     today: LocalDate,
     byDay: Map<Int, List<AnniversaryCardData>>,
     selectedDay: Int?,
@@ -130,6 +152,7 @@ private fun MonthPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val dayHeight = side / calendarRowDivisor
     val yearsByDay = remember(byDay) {
         byDay.mapValues { (_, events) -> events.map { it.date.year }.distinct() }
     }
@@ -145,13 +168,15 @@ private fun MonthPanel(
     }
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        shape = RoundedCornerShape(cardCornerRadius),
+        border = BorderStroke(outlineWidth, colors.outlineVariant),
     ) {
         val scroll = rememberScrollState()
         Column(
             Modifier.verticalScroll(scroll, enabled = scroll.maxValue > 0)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .heightIn(min = side)
+                .padding(horizontal = calendarHorizontalPadding, vertical = spacingSmall),
+            verticalArrangement = Arrangement.SpaceEvenly,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onSelect(CalendarSelection(month.minusMonths(1))) }) {
@@ -167,13 +192,13 @@ private fun MonthPanel(
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.calendar_next))
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = spacingExtraSmall)) {
                 DayOfWeek.values().forEach { weekday ->
                     Text(
                         weekday.getDisplayName(TextStyle.NARROW, Locale.SIMPLIFIED_CHINESE),
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         color = colors.onSurfaceVariant,
                     )
                 }
@@ -205,16 +230,16 @@ private fun MonthPanel(
             }
             if (years.isNotEmpty()) {
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = yearLegendTopPadding),
+                    horizontalArrangement = Arrangement.spacedBy(yearLegendGap, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
                 ) {
                     years.forEach { year ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             YearDot(yearColors.getValue(year))
                             Text(
                                 year.toString(),
-                                modifier = Modifier.padding(start = 5.dp),
+                                modifier = Modifier.padding(start = yearLabelGap),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.onSurfaceVariant,
                             )
@@ -239,7 +264,7 @@ private fun CalendarDay(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
-        modifier = modifier.clip(RoundedCornerShape(12.dp))
+        modifier = modifier.clip(RoundedCornerShape(calendarDayRadius))
             .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
             .then(if (dots.isNotEmpty()) Modifier.clickable(onClick = onClick) else Modifier)
             .clearAndSetSemantics {
@@ -250,12 +275,13 @@ private fun CalendarDay(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            modifier = Modifier.size(26.dp).background(if (isToday) colors.primaryContainer else Color.Transparent, CircleShape),
+            modifier = Modifier.size(todayDiameter)
+                .background(if (isToday) colors.primaryContainer else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 day.toString(),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 color = when {
                     isToday -> colors.onPrimaryContainer
                     isSelected -> colors.onSecondaryContainer
@@ -264,9 +290,10 @@ private fun CalendarDay(
             )
         }
         FlowRow(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 8.dp).padding(start = 3.dp, end = 3.dp, top = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = yearDotMinHeight)
+                .padding(start = yearDotGap, end = yearDotGap, top = yearDotVerticalGap),
+            horizontalArrangement = Arrangement.spacedBy(yearDotGap, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(yearDotVerticalGap),
         ) {
             dots.forEach { YearDot(it) }
         }
@@ -275,5 +302,5 @@ private fun CalendarDay(
 
 @Composable
 private fun YearDot(color: Color) {
-    Spacer(Modifier.size(7.dp).background(color, CircleShape))
+    Spacer(Modifier.size(yearDotSize).background(color, CircleShape))
 }

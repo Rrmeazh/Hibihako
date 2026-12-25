@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -37,8 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.hibihako.app.R
 import io.hibihako.app.data.Appearance
 import io.hibihako.app.data.ThemeColorSource
@@ -67,8 +64,8 @@ internal fun ThemeColorScreen(
         },
     ) {
         Column(
-            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacingMedium),
         ) {
             val draft = appearance.copy(colorSource = ThemeColorSource.Custom, customColor = picker.shownColor)
             HibihakoTheme(draft, useDarkTheme(appearance.mode)) {
@@ -121,14 +118,14 @@ private fun RowScope.ColorSample(@StringRes label: Int, background: Color, foreg
                 onLongClick(copyLabel, ::copyColor)
             }
             .pointerInput(hex, name) { detectTapGestures(onLongPress = { copyColor() }) }
-            .padding(vertical = 8.dp),
+            .padding(vertical = spacingSmall),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             text = hex,
             style = MaterialTheme.typography.bodyMedium.copy(color = foreground),
             maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
+            autoSize = TextAutoSize.StepBased(minFontSize = optionMinFontSize, maxFontSize = optionMaxFontSize),
         )
     }
 }

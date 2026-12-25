@@ -25,20 +25,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -47,7 +44,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -59,7 +55,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -73,8 +68,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -107,7 +100,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.hibihako.app.R
 import io.hibihako.app.data.AnniversaryStyle
@@ -124,9 +116,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal enum class SettingsPage { Main, ThemeColor, Fonts, AppIcon, Tags, About }
-
-private val settingsIconSize = 22.dp
-private val settingsIconGap = 12.dp
 
 @Composable
 internal fun SettingsScreen(
@@ -248,7 +237,7 @@ internal fun ThemeSettings(
         ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
         HomeTitleSetting(appearance.homeTitle, onHomeTitleChange)
         SettingsItem(stringResource(R.string.app_icon), onClick = onAppIcon) {
-            AppIcon(Modifier.size(28.dp))
+            AppIcon(Modifier.size(appIconSize))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
     }
@@ -361,7 +350,7 @@ internal fun SettingsSection(
     onToggle: () -> Unit,
     toggleEnabled: Boolean = true,
     selectedValue: String? = null,
-    contentIndent: Dp = settingsIconSize + settingsIconGap,
+    contentIndent: Dp = actionIconSize + spacingMedium,
     content: @Composable () -> Unit,
 ) {
     val description = stringResource(if (expanded) R.string.settings_expanded else R.string.settings_collapsed)
@@ -382,7 +371,7 @@ internal fun SettingsSection(
                 )
             }
             AnimatedVisibility(visible = expanded) {
-                Column(Modifier.fillMaxWidth().padding(start = contentIndent, bottom = 6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(start = contentIndent, bottom = settingsChildBottomPadding)) {
                     content()
                 }
             }
@@ -403,9 +392,11 @@ internal val LocalAppIcon = staticCompositionLocalOf<Bitmap?> { null }
 internal fun AppIcon(modifier: Modifier = Modifier, custom: Bitmap? = LocalAppIcon.current) {
     val context = LocalContext.current
     val icon = remember(context, custom) {
-        (custom ?: context.applicationInfo.loadIcon(context.packageManager).toBitmap(512, 512)).asImageBitmap()
+        val bitmap = custom ?: context.applicationInfo.loadIcon(context.packageManager)
+            .toBitmap(appIconBitmapSizePx, appIconBitmapSizePx)
+        bitmap.asImageBitmap()
     }
-    Image(icon, contentDescription = null, modifier = modifier.clip(RoundedCornerShape(25)))
+    Image(icon, contentDescription = null, modifier = modifier.clip(RoundedCornerShape(appIconCornerPercent)))
 }
 
 private fun Context.openLink(url: String) {
@@ -426,17 +417,17 @@ internal fun UpdateAvailableDialog(
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(updateDialogRadius)
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.border(1.dp, colors.outlineVariant, shape),
+        modifier = Modifier.border(outlineWidth, colors.outlineVariant, shape),
         shape = shape,
         containerColor = colors.surface,
         title = { Text(stringResource(R.string.update_available), modifier = Modifier.fillMaxWidth()) },
         text = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(spacingLarge, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 @Composable
@@ -456,7 +447,7 @@ internal fun UpdateAvailableDialog(
             }
         },
         confirmButton = {
-            val padding = PaddingValues(horizontal = 6.dp)
+            val padding = PaddingValues(horizontal = updateButtonPadding)
             val border = primaryButtonBorder()
             @Composable
             fun DownloadButton(modifier: Modifier) {
@@ -469,20 +460,20 @@ internal fun UpdateAvailableDialog(
                     contentPadding = padding,
                 ) { OptionLabel(R.string.download_update) }
             }
-            val spacing = Arrangement.spacedBy(12.dp)
+            val spacing = Arrangement.spacedBy(spacingMedium)
             if (onDisable == null || onIgnore == null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = spacing) {
-                    val capsule = Modifier.weight(1f).height(48.dp)
+                    val capsule = Modifier.weight(1f).height(updateButtonHeight)
                     OutlinedButton(onClick = onDismiss, modifier = capsule, border = border, contentPadding = padding) {
                         OptionLabel(R.string.cancel)
                     }
                     DownloadButton(capsule)
                 }
             } else {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DownloadButton(Modifier.fillMaxWidth().height(48.dp))
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacingSmall)) {
+                    DownloadButton(Modifier.fillMaxWidth().height(updateButtonHeight))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = spacing) {
-                        val capsule = Modifier.weight(1f).height(48.dp)
+                        val capsule = Modifier.weight(1f).height(updateButtonHeight)
                         OutlinedButton(onClick = onDisable, modifier = capsule, border = border, contentPadding = padding) {
                             OptionLabel(R.string.disable_update_reminders)
                         }
@@ -519,9 +510,9 @@ internal fun AboutScreen(
     SettingsLayout(
         title = R.string.about,
         onBack = onBack,
-        topBarOverlay = { UpdateNotice(notice) { updateResult = null } },
+        snackbarHost = { UpdateNotice(notice) { updateResult = null } },
     ) {
-        AppIcon(Modifier.size(96.dp))
+        AppIcon(Modifier.size(appIconSize * 3))
         Text(stringResource(R.string.about_app_name), style = MaterialTheme.typography.headlineSmall)
         Text(
             stringResource(R.string.app_version, version),
@@ -572,9 +563,8 @@ internal fun AboutScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BoxScope.UpdateNotice(@StringRes message: Int?, onDismiss: () -> Unit) {
+private fun UpdateNotice(@StringRes message: Int?, onDismiss: () -> Unit) {
     val transition = updateTransition(message, label = "Update notice")
     if (message != null && transition.currentState == message) {
         LaunchedEffect(message) {
@@ -583,50 +573,42 @@ private fun BoxScope.UpdateNotice(@StringRes message: Int?, onDismiss: () -> Uni
         }
     }
     Box(
-        modifier = Modifier.matchParentSize()
-            .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top))
-            .padding(horizontal = 104.dp),
-        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = contentHorizontalPadding, vertical = spacingMedium),
+        contentAlignment = Alignment.TopCenter,
     ) {
         transition.AnimatedContent(
             contentAlignment = Alignment.Center,
             transitionSpec = {
-                val enter = fadeIn(tween(200)) + slideInVertically(tween(200)) { -it / 4 }
-                val exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { -it / 4 }
+                val enter = fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 4 }
+                val exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { it / 4 }
                 (enter togetherWith exit).using(null)
             },
         ) { text ->
-            if (text != null) NoticeBubble(text)
+            if (text != null) {
+                Surface(
+                    modifier = Modifier.widthIn(max = contentMaxWidth).semantics { liveRegion = LiveRegionMode.Polite },
+                    shape = MaterialTheme.shapes.extraSmall,
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                ) {
+                    Text(
+                        text = stringResource(text),
+                        modifier = Modifier.padding(horizontal = spacingLarge, vertical = spacingMedium),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun NoticeBubble(@StringRes message: Int) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        shape = RoundedCornerShape(20.dp),
-        color = colors.inverseSurface,
-        contentColor = colors.inverseOnSurface,
-        shadowElevation = 4.dp,
-    ) {
-        Text(
-            stringResource(message),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 internal fun SettingsLayout(
     @StringRes title: Int,
     onBack: () -> Unit,
     backEnabled: Boolean = true,
-    topBarOverlay: @Composable BoxScope.() -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -634,26 +616,15 @@ internal fun SettingsLayout(
     Scaffold(
         containerColor = colors.background,
         bottomBar = bottomBar,
-        topBar = {
-            Box {
-                TopAppBar(
-                    title = { Text(stringResource(title)) },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
-                    navigationIcon = {
-                        IconButton(onClick = onBack, enabled = backEnabled) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                        }
-                    },
-                )
-                topBarOverlay()
-            }
-        },
+        snackbarHost = snackbarHost,
+        topBar = { ContentTopBar(title, onBack, backEnabled) },
     ) { insets ->
         Column(
             modifier = Modifier.fillMaxWidth().padding(insets).verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = contentHorizontalPadding, vertical = spacingLarge)
+                .wrapContentWidth().contentWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(spacingMedium),
         ) {
             content()
         }
@@ -684,9 +655,9 @@ private fun <T> SettingsChoices(
                             enabled = optionEnabled,
                             role = Role.RadioButton,
                             onClick = { onSelect(option) },
-                        ).padding(vertical = 12.dp),
+                        ).padding(vertical = spacingMedium),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(spacingMedium),
                     ) {
                         RadioButton(selected = option == selected, onClick = null, enabled = optionEnabled)
                         Text(
@@ -736,9 +707,9 @@ private fun SettingRow(
 internal fun SettingsCard(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(smallCardCornerRadius),
+        border = BorderStroke(outlineWidth, colors.outlineVariant),
         content = content,
     )
 }
@@ -759,15 +730,15 @@ internal fun SettingsItem(
     val labelColor = if (enabled) colors.onSurface else colors.disabledContentColor
     Row(
         modifier = modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(spacingLarge),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(settingsIconGap),
+        horizontalArrangement = Arrangement.spacedBy(spacingMedium),
     ) {
         if (leadingIcon != null) {
             Icon(
                 painter = leadingIcon,
                 contentDescription = null,
-                modifier = Modifier.size(settingsIconSize),
+                modifier = Modifier.size(actionIconSize),
                 tint = if (enabled) colors.onSurfaceVariant else colors.disabledContentColor,
             )
         }
@@ -775,22 +746,22 @@ internal fun SettingsItem(
             SettingsItemLabel(label, labelColor, Modifier.weight(1f), singleLineLabel)
         } else {
             BoxWithConstraints(Modifier.weight(1f)) {
-                val labelMaxWidth = maxWidth * 0.7f
+                val labelMaxWidth = maxWidth * settingsLabelWidthFraction
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(spacingMedium),
                 ) {
                     SettingsItemLabel(label, labelColor, Modifier.widthIn(max = labelMaxWidth), singleLine = true)
                     Row(
                         modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        horizontalArrangement = Arrangement.spacedBy(spacingSmall, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (swatch != null) {
                             Spacer(
-                                Modifier.size(16.dp).background(swatch, CircleShape)
-                                    .border(1.dp, colors.outline, CircleShape),
+                                Modifier.size(colorSwatchSize).background(swatch, CircleShape)
+                                    .border(outlineWidth, colors.outline, CircleShape),
                             )
                         }
                         Text(
@@ -839,9 +810,9 @@ internal fun SettingControlRow(
     control: @Composable () -> Unit,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth().height(settingsControlHeight).padding(horizontal = spacingLarge),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacingSmall),
     ) {
         Text(
             label,

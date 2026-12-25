@@ -17,31 +17,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,12 +47,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.hibihako.app.R
 import io.hibihako.app.data.AnniversaryStyle
 import io.hibihako.app.data.BackgroundImage
@@ -73,7 +64,6 @@ import kotlinx.coroutines.withContext
 
 private data class PreviewPhoto(val uri: String, val crop: SquarePhotoCrop, val image: BackgroundImage?)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AnniversaryShareScreen(
     record: AnniversaryCardData,
@@ -182,25 +172,22 @@ internal fun AnniversaryShareScreen(
     Scaffold(
         containerColor = colors.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(if (editingStyle) R.string.change_style else R.string.share_image)) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
-                navigationIcon = {
-                    IconButton(onClick = onBack, enabled = !busy) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
+            ContentTopBar(
+                title = if (editingStyle) R.string.change_style else R.string.share_image,
+                onBack = onBack,
+                backEnabled = !busy,
             )
         },
         bottomBar = {
             Surface(color = colors.background) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                        .padding(horizontal = contentHorizontalPadding, vertical = spacingMedium),
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(
-                        modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.contentWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacingMedium),
                     ) {
                         val canCancelOrShare = !busy && (editingStyle || ready)
                         OutlinedButton(
@@ -275,68 +262,49 @@ internal fun AnniversaryShareScreen(
             }
         },
     ) { insets ->
-        Layout(
+        Column(
             modifier = Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            content = {
-                val shape = RoundedCornerShape(16.dp)
-                val border = BorderStroke(1.dp, colors.outlineVariant)
-                AnniversaryCardPreview(
-                    options = options,
-                    loadingPhoto = loadingPhoto,
-                    description = stringResource(if (editingStyle) R.string.style_preview else R.string.share_preview),
-                    modifier = Modifier.border(border, shape).clip(shape),
+                .padding(horizontal = contentHorizontalPadding, vertical = spacingMedium)
+                .wrapContentWidth().contentWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(appearancePreviewGap, Alignment.CenterVertically),
+        ) {
+            val shape = RoundedCornerShape(smallCardCornerRadius)
+            val border = BorderStroke(outlineWidth, colors.outlineVariant)
+            AnniversaryCardPreview(
+                options = options,
+                loadingPhoto = loadingPhoto,
+                description = stringResource(if (editingStyle) R.string.style_preview else R.string.share_preview),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).border(border, shape).clip(shape),
+            )
+            if (!editingStyle) {
+                Text(
+                    stringResource(R.string.export_resolution_value, exportResolution),
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
                 )
-                Column(
-                    modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    if (!editingStyle) {
-                        Text(
-                            stringResource(R.string.export_resolution_value, exportResolution),
-                            color = colors.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                    if (photoFailed) {
-                        Text(
-                            stringResource(if (invalidPhoto) R.string.background_failed else R.string.background_unavailable),
-                            color = if (invalidPhoto) colors.error else colors.onSurfaceVariant,
-                        )
-                    }
-                    Surface(
-                        shape = shape,
-                        border = border,
-                    ) {
-                        Column {
-                            BackgroundActions(
-                                enabled = !busy,
-                                onColor = { showColorPicker = true },
-                                onPhoto = {
-                                    photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                },
-                            )
-                            HorizontalDivider()
-                            DetailStyleOptions(style, enabled = !busy, dividers = true) { style = it }
-                        }
-                    }
+            }
+            if (photoFailed) {
+                Text(
+                    stringResource(if (invalidPhoto) R.string.background_failed else R.string.background_unavailable),
+                    color = if (invalidPhoto) colors.error else colors.onSurfaceVariant,
+                )
+            }
+            Surface(
+                shape = shape,
+                border = border,
+            ) {
+                Column {
+                    BackgroundActions(
+                        enabled = !busy,
+                        onColor = { showColorPicker = true },
+                        onPhoto = {
+                            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                    )
+                    HorizontalDivider()
+                    DetailStyleOptions(style, enabled = !busy, dividers = true) { style = it }
                 }
-            },
-        ) { (preview, settings), constraints ->
-            // The scroll container preserves the viewport as minHeight. Measure controls first.
-            val controls = settings.measure(constraints.copy(minWidth = 0, minHeight = 0))
-            val gap = 14.dp.roundToPx()
-            val available = constraints.minHeight - controls.height - gap
-            val side = available.coerceIn(minOf(240.dp.roundToPx(), controls.width), controls.width)
-            val image = preview.measure(Constraints.fixed(side, side))
-            val contentHeight = side + gap + controls.height
-            val height = maxOf(constraints.minHeight, contentHeight)
-            val width = constraints.maxWidth
-            layout(width, height) {
-                val top = (height - contentHeight) / 2
-                image.placeRelative((width - side) / 2, top)
-                controls.placeRelative((width - controls.width) / 2, top + side + gap)
             }
         }
     }
@@ -394,7 +362,7 @@ internal fun DetailStyleOptions(
     SettingsToggle(stringResource(R.string.show_app_brand), style.showBrand, enabled) { onChange(style.copy(showBrand = it)) }
 }
 
-private val optionPairModifier = Modifier.fillMaxWidth(0.66f)
+private val optionPairModifier = Modifier.fillMaxWidth(appearanceOptionsFraction)
 
 @Composable
 private fun BackgroundActions(
@@ -407,14 +375,19 @@ private fun BackgroundActions(
             listOf(R.string.use_solid_background, R.string.use_photo_background).forEachIndexed { index, option ->
                 val isPhoto = index == 1
                 // Take the gap from the inner edges while keeping both labels centered on their columns.
-                val start = if (isPhoto) 4.dp else 0.dp
-                val end = if (isPhoto) 0.dp else 4.dp
+                val start = if (isPhoto) spacingSmall / 2 else 0.dp
+                val end = if (isPhoto) 0.dp else spacingSmall / 2
                 OutlinedButton(
                     onClick = if (isPhoto) onPhoto else onColor,
                     modifier = Modifier.weight(1f).padding(start = start, end = end),
                     enabled = enabled,
                     border = primaryButtonBorder(enabled),
-                    contentPadding = PaddingValues(start = 12.dp - start, end = 12.dp - end, top = 8.dp, bottom = 8.dp),
+                    contentPadding = PaddingValues(
+                        start = spacingMedium - start,
+                        end = spacingMedium - end,
+                        top = spacingSmall,
+                        bottom = spacingSmall,
+                    ),
                 ) { OptionLabel(option) }
             }
         }
@@ -427,6 +400,6 @@ internal fun OptionLabel(@StringRes label: Int) {
         text = stringResource(label),
         style = MaterialTheme.typography.labelLarge.copy(color = LocalContentColor.current),
         maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = optionMinFontSize, maxFontSize = optionMaxFontSize),
     )
 }

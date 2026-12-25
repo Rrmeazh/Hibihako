@@ -31,7 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.hibihako.app.R
@@ -114,7 +113,7 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
         },
         onBack = onBack,
     ) { enabled ->
-        AppIcon(Modifier.padding(vertical = 12.dp).size(120.dp), custom = icon)
+        AppIcon(Modifier.padding(vertical = spacingMedium).size(appIconSize * 4), custom = icon)
         SettingsCard {
             Column {
                 SettingsItem(
@@ -143,7 +142,8 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
                         BasicTextField(
                             value = if (restoreShortcut) label else name,
                             onValueChange = { name = it },
-                            modifier = Modifier.fillMaxWidth(0.54f).semantics { contentDescription = title },
+                            modifier = Modifier.fillMaxWidth(shortcutNameWidthFraction)
+                                .semantics { contentDescription = title },
                             enabled = nameEnabled,
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -158,7 +158,7 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
                             stringResource(R.string.shortcut_reset_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            modifier = Modifier.padding(horizontal = spacingLarge).padding(bottom = spacingLarge),
                         )
                     }
                 }
@@ -181,4 +181,4 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
     }
 }
 
-private fun Bitmap.iconSize() = Bitmap.createScaledBitmap(this, 512, 512, true)
+private fun Bitmap.iconSize() = Bitmap.createScaledBitmap(this, appIconBitmapSizePx, appIconBitmapSizePx, true)
