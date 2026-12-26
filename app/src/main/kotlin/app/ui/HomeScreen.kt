@@ -21,18 +21,20 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
@@ -73,9 +75,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -468,7 +473,6 @@ internal fun HomeScreen(
                             AppIcon(Modifier.size(appIconSize))
                             Text(
                                 text = homeTitle,
-                                fontWeight = FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -533,7 +537,7 @@ internal fun HomeScreen(
                         active = showingSearch,
                         onQueryChange = onSearchQueryChange,
                         modifier = Modifier.fillMaxWidth()
-                            .padding(horizontal = layout.sidePadding, vertical = spacingSmall),
+                            .padding(start = layout.sidePadding, top = spacingSmall, end = layout.sidePadding),
                     )
                 }
                 val listModifier = Modifier.fillMaxWidth().weight(1f)
@@ -638,9 +642,9 @@ private fun AnniversaryCards(
         columns = GridCells.Fixed(layout.columns),
         state = listState,
         horizontalArrangement = Arrangement.spacedBy(cardGap),
-        modifier = modifier,
+        modifier = modifier.padding(top = cardGap),
         contentPadding = PaddingValues(
-            start = layout.sidePadding, end = layout.sidePadding, top = cardGap, bottom = spacingExtraLarge,
+            start = layout.sidePadding, end = layout.sidePadding, bottom = spacingExtraLarge,
         ),
         verticalArrangement = Arrangement.spacedBy(cardGap),
     ) {
@@ -675,7 +679,6 @@ private fun TagSelector(
                 text = selectedTag ?: all,
                 modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -708,67 +711,60 @@ private fun TagSelector(
 internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onClick: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
+    val nameStyle = type.eventNameStyle
+    val dateStyle = type.eventDateStyle
+    val labelStyle = type.labelMedium.copy(lineHeight = dateStyle.lineHeight)
     val distance = record.daysFrom(today)
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(cardCornerRadius),
+        shape = MaterialTheme.shapes.large,
         border = BorderStroke(outlineWidth, colors.outlineVariant),
     ) {
         Column(
             modifier = (if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
                 .padding(horizontal = spacingLarge, vertical = rowVerticalPadding),
-            verticalArrangement = Arrangement.spacedBy(eventRowGap),
+            verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(spacingMedium),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     record.name,
-                    modifier = Modifier.weight(1f).alignByBaseline(),
-                    style = type.headlineSmall,
-                    fontSize = homeEventNameSize,
-                    lineHeight = eventLineHeight,
-                    fontWeight = FontWeight.Normal,
+                    modifier = Modifier.weight(1f),
+                    style = nameStyle,
                 )
-                CountdownSurface(ListCountdownShape(distance), Modifier.alignByBaseline()) {
-                    val countdownPadding = Modifier.padding(
-                        horizontal = spacingMedium,
-                        vertical = badgeVerticalPadding,
-                    )
+                CountdownSurface(ListCountdownShape(distance)) {
+                    val padding = Modifier.badgePadding(spacingMedium, nameStyle.lineHeight)
                     if (distance == 0L) {
                         Text(
                             stringResource(R.string.date_today),
-                            modifier = countdownPadding,
+                            modifier = padding,
                             style = type.titleMedium,
-                            fontSize = homeEventNameSize,
-                            lineHeight = eventLineHeight,
+                            lineHeight = nameStyle.lineHeight,
                         )
                     } else {
                         Row(
-                            modifier = countdownPadding,
+                            modifier = padding,
                             horizontalArrangement = Arrangement.spacedBy(spacingExtraSmall),
                         ) {
                             Text(
                                 stringResource(if (distance > 0) R.string.date_future else R.string.date_past),
                                 modifier = Modifier.alignByBaseline(),
-                                style = type.labelMedium,
-                                fontSize = homeEventDateSize,
+                                style = labelStyle,
                                 maxLines = 1,
                             )
                             Text(
                                 abs(distance).toString(),
                                 modifier = Modifier.alignByBaseline(),
-                                style = type.headlineSmall,
-                                fontSize = homeEventNameSize,
-                                lineHeight = eventLineHeight,
+                                style = nameStyle,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                             )
                             Text(
                                 stringResource(R.string.day_unit),
                                 modifier = Modifier.alignByBaseline(),
-                                style = type.labelMedium,
-                                fontSize = homeEventDateSize,
+                                style = labelStyle,
                                 maxLines = 1,
                             )
                         }
@@ -777,30 +773,33 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(spacingMedium),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     record.date.format(anniversaryDateFormatter),
-                    modifier = Modifier.weight(1f).alignByBaseline(),
-                    style = type.bodyMedium,
-                    fontSize = homeEventDateSize,
-                    lineHeight = type.labelMedium.lineHeight,
+                    modifier = Modifier.weight(1f),
+                    style = dateStyle,
                     color = colors.onSurfaceVariant,
                 )
-                AnniversaryTag(record.tag, Modifier.alignByBaseline())
+                AnniversaryTag(record.tag, labelStyle)
             }
         }
     }
 }
 
 @Composable
+private fun Modifier.badgePadding(horizontal: Dp, lineHeight: TextUnit) =
+    padding(horizontal = horizontal, vertical = badgeVerticalPadding)
+        .heightIn(min = with(LocalDensity.current) { lineHeight.toDp() })
+        .wrapContentHeight()
+
+@Composable
 private fun CountdownSurface(
     shape: Shape,
-    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier,
         shape = shape,
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
@@ -809,16 +808,15 @@ private fun CountdownSurface(
 }
 
 @Composable
-private fun AnniversaryTag(tag: String?, modifier: Modifier = Modifier) {
+private fun AnniversaryTag(tag: String?, style: TextStyle) {
     val colors = anniversaryTagColors(tag)
     Text(
         tag ?: stringResource(R.string.untagged),
-        modifier = modifier.widthIn(max = listCardMinWidth * tagWidthFraction)
-            .background(colors.fill, RoundedCornerShape(eventTagRadius))
-            .padding(horizontal = eventTagPadding, vertical = badgeVerticalPadding),
+        modifier = Modifier.widthIn(max = listCardMinWidth * tagWidthFraction)
+            .background(colors.fill, CircleShape)
+            .badgePadding(spacingSmall, style.lineHeight),
         color = colors.text,
-        style = MaterialTheme.typography.labelMedium,
-        fontSize = homeEventDateSize,
+        style = style,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -830,7 +828,7 @@ private fun AnniversarySquare(record: AnniversaryCardData, today: LocalDate, onC
     Surface(
         onClick = onClick,
         modifier = Modifier.aspectRatio(1f),
-        shape = RoundedCornerShape(cardCornerRadius),
+        shape = MaterialTheme.shapes.large,
         border = BorderStroke(outlineWidth, colors.outlineVariant),
     ) {
         AnniversaryCardPreview(

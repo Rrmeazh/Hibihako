@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -63,7 +62,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import io.hibihako.app.R
@@ -159,7 +157,7 @@ internal fun AnniversaryDetailScreen(
             ) {
                 Surface(
                     modifier = Modifier.contentWidth(),
-                    shape = RoundedCornerShape(detailCornerRadius),
+                    shape = MaterialTheme.shapes.extraLarge,
                     border = BorderStroke(outlineWidth, colors.outlineVariant),
                 ) {
                     Column {
@@ -252,26 +250,21 @@ private fun AnniversaryNoteEditor(
         keyboardWasVisible = focused && imeVisible
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(notePadding),
-        verticalArrangement = Arrangement.spacedBy(spacingSmall),
-    ) {
-        Text(stringResource(R.string.anniversary_note), fontSize = noteTitleSize, fontWeight = FontWeight.Bold)
-        OutlinedTextField(
-            value = note,
-            onValueChange = onNoteChange,
-            modifier = Modifier.fillMaxWidth().weight(1f).onFocusChanged { focused = it.isFocused },
-            placeholder = { Text(stringResource(R.string.anniversary_note_placeholder)) },
-            enabled = enabled,
-            isError = saveFailed,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = Color.Transparent,
-                disabledBorderColor = Color.Transparent,
-                errorBorderColor = if (focused) MaterialTheme.colorScheme.error else Color.Transparent,
-            ),
-            supportingText = if (saveFailed) {
-                { Text(stringResource(R.string.anniversary_note_save_failed)) }
-            } else null,
-        )
-    }
+    OutlinedTextField(
+        value = note,
+        onValueChange = onNoteChange,
+        modifier = Modifier.fillMaxSize().padding(spacingLarge).onFocusChanged { focused = it.isFocused },
+        textStyle = MaterialTheme.typography.bodyLarge,
+        placeholder = { Text(stringResource(R.string.anniversary_note_placeholder)) },
+        enabled = enabled,
+        isError = saveFailed,
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedBorderColor = Color.Transparent,
+            disabledBorderColor = Color.Transparent,
+            errorBorderColor = if (focused) MaterialTheme.colorScheme.error else Color.Transparent,
+        ),
+        supportingText = if (saveFailed) {
+            { Text(stringResource(R.string.anniversary_note_save_failed)) }
+        } else null,
+    )
 }

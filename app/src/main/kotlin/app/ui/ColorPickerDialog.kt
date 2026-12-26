@@ -141,6 +141,7 @@ internal fun ColorPickerControls(picker: ColorPickerState) {
             value = picker.hex,
             onValueChange = picker::setHexValue,
             modifier = Modifier.fillMaxWidth().showKeyboardOnTextTap(),
+            textStyle = MaterialTheme.typography.bodyLarge,
             label = { Text(stringResource(R.string.theme_color_hex)) },
             leadingIcon = {
                 Box(
@@ -247,13 +248,15 @@ private fun ColorWheel(
 
         val radians = hue * PI.toFloat() / 180f
         val position = center + Offset(cos(radians), sin(radians)) * (radius * saturation)
+        val border = outlineWidth.toPx()
+        val colorRadius = thumb - border
         drawCircle(Color.Black, radius = thumb, center = position)
-        drawCircle(selectedColor, radius = thumb - wheelThumbInset.toPx(), center = position)
+        drawCircle(selectedColor, radius = colorRadius, center = position)
         drawCircle(
             Color.White,
-            radius = thumb - wheelRingInset.toPx(),
+            radius = colorRadius - border / 2,
             center = position,
-            style = Stroke(wheelRingWidth.toPx()),
+            style = Stroke(border),
         )
     }
 }

@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -40,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -164,7 +164,7 @@ private fun MonthPanel(
     }
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(cardCornerRadius),
+        shape = MaterialTheme.shapes.large,
         border = BorderStroke(outlineWidth, colors.outlineVariant),
     ) {
         Column(
@@ -289,35 +289,40 @@ private fun CalendarDay(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier
-            .background(if (isSelected) colors.secondaryContainer else Color.Transparent, RoundedCornerShape(calendarDayRadius))
-            .then(if (dots.isNotEmpty()) Modifier.clickable(onClick = onClick) else Modifier)
-            .clearAndSetSemantics {
+    val shape = MaterialTheme.shapes.medium
+    Box(modifier.background(if (isSelected) colors.secondaryContainer else Color.Transparent, shape)) {
+        Column(
+            modifier = Modifier.clearAndSetSemantics {},
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(
+                modifier = Modifier.size(diameter)
+                    .background(if (isToday) colors.primaryContainer else Color.Transparent, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    day.toString(),
+                    style = style,
+                    maxLines = 1,
+                    softWrap = false,
+                    color = when {
+                        isToday -> colors.onPrimaryContainer
+                        isSelected -> colors.onSecondaryContainer
+                        else -> colors.onSurface
+                    },
+                )
+            }
+            YearDots(dots)
+        }
+        // Clip only the ripple so the bottom row of year dots stays intact.
+        val feedback = if (dots.isNotEmpty()) Modifier.clip(shape).clickable(onClick = onClick) else Modifier
+        Spacer(
+            Modifier.matchParentSize().then(feedback).clearAndSetSemantics {
                 contentDescription = description
                 selected = isSelected
             },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(
-            modifier = Modifier.size(diameter)
-                .background(if (isToday) colors.primaryContainer else Color.Transparent, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                day.toString(),
-                style = style,
-                maxLines = 1,
-                softWrap = false,
-                color = when {
-                    isToday -> colors.onPrimaryContainer
-                    isSelected -> colors.onSecondaryContainer
-                    else -> colors.onSurface
-                },
-            )
-        }
-        YearDots(dots)
+        )
     }
 }
 

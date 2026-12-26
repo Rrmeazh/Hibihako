@@ -113,7 +113,7 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
         },
         onBack = onBack,
     ) { enabled ->
-        AppIcon(Modifier.padding(vertical = spacingMedium).size(appIconSize * 4), custom = icon)
+        AppIcon(Modifier.size(appIconSize * 4), custom = icon)
         SettingsCard {
             Column {
                 SettingsItem(

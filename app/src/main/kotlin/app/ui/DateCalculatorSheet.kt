@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,7 +78,7 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
                 }
 
                 CalculationInputs {
-                    DateField(R.string.date_calculator_base_date, baseDate, grouped = true) { baseDate = it }
+                    DateField(R.string.date_calculator_base_date, baseDate) { baseDate = it }
                     HorizontalDivider()
                     DirectionRow(direction) { direction = it }
                     HorizontalDivider()
@@ -120,9 +119,9 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
             }
             CalculationMode.Difference -> {
                 CalculationInputs {
-                    DateField(R.string.date_calculator_first_date, firstDate, grouped = true) { firstDate = it }
+                    DateField(R.string.date_calculator_first_date, firstDate) { firstDate = it }
                     HorizontalDivider()
-                    DateField(R.string.date_calculator_second_date, secondDate, grouped = true) { secondDate = it }
+                    DateField(R.string.date_calculator_second_date, secondDate) { secondDate = it }
                 }
                 val days = abs(ChronoUnit.DAYS.between(firstDate, secondDate))
                 CalculationResult(stringResource(R.string.date_calculator_day_result, days))
@@ -135,7 +134,7 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
 private fun CalculationInputs(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(cardCornerRadius),
+        shape = MaterialTheme.shapes.large,
         border = BorderStroke(outlineWidth, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column { content() }
@@ -173,7 +172,7 @@ private fun <T> CalculationOptions(options: List<T>, selected: T, label: (T) -> 
                 onClick = { onSelect(option) },
                 shape = SegmentedButtonDefaults.itemShape(index, count = options.size),
                 colors = selectionSegmentColors(),
-            ) { Text(stringResource(label(option)), textAlign = TextAlign.Center) }
+            ) { OptionLabel(label(option)) }
         }
     }
 }
@@ -183,13 +182,13 @@ private fun CalculationResult(text: String) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(smallCardCornerRadius),
+        shape = MaterialTheme.shapes.large,
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
     ) {
         Text(
             text,
-            modifier = Modifier.fillMaxWidth().padding(dateResultPadding),
+            modifier = Modifier.fillMaxWidth().padding(spacingLarge),
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center,
         )

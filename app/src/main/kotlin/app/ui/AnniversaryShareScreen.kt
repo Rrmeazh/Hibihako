@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,13 +23,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -267,9 +262,9 @@ internal fun AnniversaryShareScreen(
                 .padding(horizontal = contentHorizontalPadding, vertical = spacingMedium)
                 .wrapContentWidth().contentWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(appearancePreviewGap, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(spacingMedium, Alignment.CenterVertically),
         ) {
-            val shape = RoundedCornerShape(smallCardCornerRadius)
+            val shape = MaterialTheme.shapes.large
             val border = BorderStroke(outlineWidth, colors.outlineVariant)
             AnniversaryCardPreview(
                 options = options,
@@ -392,14 +387,4 @@ private fun BackgroundActions(
             }
         }
     }
-}
-
-@Composable
-internal fun OptionLabel(@StringRes label: Int) {
-    BasicText(
-        text = stringResource(label),
-        style = MaterialTheme.typography.labelLarge.copy(color = LocalContentColor.current),
-        maxLines = 1,
-        autoSize = TextAutoSize.StepBased(minFontSize = optionMinFontSize, maxFontSize = optionMaxFontSize),
-    )
 }

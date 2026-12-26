@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -102,6 +103,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import io.hibihako.app.R
 import io.hibihako.app.data.AnniversaryStyle
@@ -267,6 +269,7 @@ private fun HomeTitleSetting(title: String?, onSave: (String) -> Unit) {
                 value = name,
                 onValueChange = { name = it.copy(text = it.text.replace('\n', ' ').replace('\r', ' ')) },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                textStyle = MaterialTheme.typography.bodyLarge,
                 singleLine = true,
                 placeholder = { Text(default) },
                 supportingText = { Text(stringResource(R.string.home_title_hint, default)) },
@@ -373,7 +376,7 @@ internal fun SettingsSection(
                 )
             }
             AnimatedVisibility(visible = expanded) {
-                Column(Modifier.fillMaxWidth().padding(start = contentIndent, bottom = settingsChildBottomPadding)) {
+                Column(Modifier.fillMaxWidth().padding(start = contentIndent, bottom = spacingSmall)) {
                     content()
                 }
             }
@@ -419,11 +422,9 @@ internal fun UpdateAvailableDialog(
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(updateDialogRadius)
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.border(outlineWidth, colors.outlineVariant, shape),
-        shape = shape,
+        modifier = Modifier.border(outlineWidth, colors.outlineVariant, AlertDialogDefaults.shape),
         containerColor = colors.surface,
         title = { Text(stringResource(R.string.update_available), modifier = Modifier.fillMaxWidth()) },
         text = {
@@ -449,7 +450,7 @@ internal fun UpdateAvailableDialog(
             }
         },
         confirmButton = {
-            val padding = PaddingValues(horizontal = updateButtonPadding)
+            val padding = PaddingValues(horizontal = spacingSmall)
             val border = primaryButtonBorder()
             @Composable
             fun DownloadButton(modifier: Modifier) {
@@ -611,19 +612,20 @@ internal fun SettingsLayout(
     onBack: () -> Unit,
     backEnabled: Boolean = true,
     snackbarHost: @Composable () -> Unit = {},
-    bottomBar: @Composable () -> Unit = {},
+    bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Scaffold(
         containerColor = colors.background,
-        bottomBar = bottomBar,
+        bottomBar = { bottomBar?.invoke() },
         snackbarHost = snackbarHost,
         topBar = { ContentTopBar(title, onBack, backEnabled) },
     ) { insets ->
         Column(
             modifier = Modifier.fillMaxWidth().padding(insets).verticalScroll(rememberScrollState())
-                .padding(horizontal = contentHorizontalPadding, vertical = spacingLarge)
+                .padding(horizontal = contentHorizontalPadding)
+                .padding(top = spacingLarge, bottom = if (bottomBar == null) spacingLarge else 0.dp)
                 .wrapContentWidth().contentWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(spacingMedium),
@@ -710,7 +712,7 @@ internal fun SettingsCard(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(smallCardCornerRadius),
+        shape = MaterialTheme.shapes.large,
         border = BorderStroke(outlineWidth, colors.outlineVariant),
         content = content,
     )

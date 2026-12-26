@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -45,7 +44,7 @@ internal fun AnniversaryEditorDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(record?.name.orEmpty()) }
     var tag by rememberSaveable { mutableStateOf(record?.tag.orEmpty()) }
-    var date by rememberSaveable { mutableStateOf(initialDate) }
+    val wheels = rememberDateWheelState(initialDate)
     var choosingTag by rememberSaveable { mutableStateOf(false) }
     var confirmingDeletion by rememberSaveable { mutableStateOf(false) }
     val untagged = stringResource(R.string.untagged)
@@ -88,13 +87,13 @@ internal fun AnniversaryEditorDialog(
     val fields: @Composable () -> Unit = {
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
-        DateField(R.string.anniversary_date, date, enabled = editable) { date = it }
+        DateWheels(wheels, enabled = editable)
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
+            textStyle = MaterialTheme.typography.bodyLarge,
             label = { Text(stringResource(R.string.anniversary_name)) },
             modifier = Modifier.fillMaxWidth(),
-            shape = CircleShape,
             singleLine = true,
             enabled = editable,
         )
@@ -102,10 +101,10 @@ internal fun AnniversaryEditorDialog(
             OutlinedTextField(
                 value = tag,
                 onValueChange = { tag = it },
+                textStyle = MaterialTheme.typography.bodyLarge,
                 label = { Text(stringResource(R.string.anniversary_tag)) },
                 placeholder = { Text(untagged) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = CircleShape,
                 singleLine = true,
                 enabled = editable,
                 isError = invalidTag,
@@ -141,6 +140,7 @@ internal fun AnniversaryEditorDialog(
         }
     }
     val actions: @Composable () -> Unit = {
+        val selectedDate = wheels.selectedDate
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacingSmall),
@@ -164,10 +164,10 @@ internal fun AnniversaryEditorDialog(
             }
             TextButton(
                 modifier = actionModifier,
-                enabled = editable && name.isNotBlank() && !invalidTag,
+                enabled = editable && selectedDate != null && name.isNotBlank() && !invalidTag,
                 onClick = {
                     val optionalTag = tagName.takeUnless { it.isEmpty() || it == untagged }
-                    onSave(name.trim(), date, optionalTag)
+                    selectedDate?.let { onSave(name.trim(), it, optionalTag) }
                 },
             ) {
                 Text(stringResource(R.string.save))

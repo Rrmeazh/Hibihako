@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -94,17 +93,17 @@ internal fun TagManagementScreen(
                 modifier = Modifier.fillMaxSize().padding(insets),
                 contentPadding = PaddingValues(horizontal = contentHorizontalPadding, vertical = spacingLarge),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(tagManagementGap),
+                verticalArrangement = Arrangement.spacedBy(spacingMedium),
             ) {
                 items(tags, key = { it.id }) { tag ->
                     Surface(
                         modifier = Modifier.contentWidth(),
-                        shape = RoundedCornerShape(smallCardCornerRadius),
+                        shape = MaterialTheme.shapes.large,
                         border = BorderStroke(outlineWidth, colors.outlineVariant),
                     ) {
                         Row(
                             modifier = Modifier.padding(
-                                start = spacingLarge, end = tagActionEndPadding,
+                                start = spacingLarge, end = spacingExtraSmall,
                                 top = spacingSmall, bottom = spacingSmall,
                             ),
                             verticalAlignment = Alignment.CenterVertically,
@@ -173,6 +172,7 @@ internal fun TagManagementScreen(
                         if (status == TagEditStatus.Duplicate || status == TagEditStatus.Failed) onClearStatus()
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.bodyLarge,
                     label = { Text(stringResource(R.string.tag_name)) },
                     enabled = editable,
                     singleLine = true,

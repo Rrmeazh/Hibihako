@@ -146,7 +146,6 @@
     <string name="confirm_delete_anniversary">确定删除「%1$s」吗？</string>
     <string name="delete_failed">删除失败，请重试</string>
     <string name="anniversary_name">事件名称</string>
-    <string name="anniversary_date">日期</string>
     <string name="date_wheel_year">年</string>
     <string name="date_wheel_month">月</string>
     <string name="date_wheel_day">日</string>

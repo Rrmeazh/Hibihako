@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -121,11 +119,6 @@ private fun RowScope.ColorSample(@StringRes label: Int, background: Color, foreg
             .padding(vertical = spacingSmall),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
-            text = hex,
-            style = MaterialTheme.typography.bodyMedium.copy(color = foreground),
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = optionMinFontSize, maxFontSize = optionMaxFontSize),
-        )
+        AutoSizeText(hex, style = MaterialTheme.typography.bodyMedium, color = foreground)
     }
 }

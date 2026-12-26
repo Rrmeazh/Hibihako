@@ -18,11 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -50,7 +47,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -61,7 +57,7 @@ private val DefaultDateWheelYears = 1900..2100
 private const val LoopItemCount = 1_000_001
 private const val LoopStartIndex = LoopItemCount / 2
 
-private data class DayWheelCycle(val dayCount: Int, val firstDayIndex: Int = LoopStartIndex) {
+internal data class DayWheelCycle(val dayCount: Int, val firstDayIndex: Int = LoopStartIndex) {
     fun dayAt(index: Int): Int = Math.floorMod(index - firstDayIndex, dayCount) + 1
 
     fun withDayCount(count: Int, centeredIndex: Int): DayWheelCycle {
@@ -79,8 +75,6 @@ private val DayWheelCycleSaver = listSaver<DayWheelCycle, Int>(
 internal fun DateField(
     @StringRes label: Int,
     date: LocalDate,
-    enabled: Boolean = true,
-    grouped: Boolean = false,
     onSelect: (LocalDate) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
@@ -94,19 +88,15 @@ internal fun DateField(
             keyboard?.hide()
             choosingDate = true
         },
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (grouped) OutlinedTextFieldDefaults.MinHeight else 0.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = OutlinedTextFieldDefaults.MinHeight)
             .semantics { contentDescription = "$fieldName $value" },
-        enabled = enabled,
-        shape = if (grouped) RectangleShape else CircleShape,
-        border = if (grouped) null else primaryButtonBorder(enabled),
-        contentPadding = if (grouped) PaddingValues(horizontal = spacingLarge) else ButtonDefaults.ContentPadding,
+        shape = RectangleShape,
+        border = null,
+        contentPadding = PaddingValues(horizontal = spacingLarge),
     ) {
-        if (grouped) {
-            Text(fieldName, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
-            Text(value, Modifier.weight(1f).padding(start = spacingSmall), textAlign = TextAlign.End)
-        } else {
-            Text(value, textAlign = TextAlign.Center)
-        }
+        val style = MaterialTheme.typography.bodyLarge
+        Text(fieldName, color = MaterialTheme.colorScheme.onSurface, style = style)
+        Text(value, Modifier.weight(1f).padding(start = spacingSmall), style = style, textAlign = TextAlign.End)
     }
     if (choosingDate) {
         DateSelectionDialog(
@@ -122,11 +112,39 @@ internal fun DateField(
 
 @Composable
 private fun DateSelectionDialog(date: LocalDate, onSelect: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val wheels = rememberDateWheelState(date)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.edit_anniversary_date)) },
+        text = { DateWheels(wheels, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = {
+            TextButton(
+                enabled = wheels.selectedDate != null,
+                onClick = { wheels.selectedDate?.let(onSelect) },
+            ) {
+                Text(stringResource(R.string.confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+internal class DateWheelState(
+    val years: IntRange,
+    val year: LazyListState,
+    val month: LazyListState,
+    val day: LazyListState,
+    val dayCycle: DayWheelCycle,
+    val selectedDate: LocalDate?,
+)
+
+@Composable
+internal fun rememberDateWheelState(date: LocalDate): DateWheelState {
     val years = minOf(date.year, DefaultDateWheelYears.first)..maxOf(date.year, DefaultDateWheelYears.last)
     val year = rememberLazyListState(date.year - years.first)
     val month = rememberLazyListState(LoopStartIndex + date.monthValue - 1)
     val day = rememberLazyListState(LoopStartIndex + date.dayOfMonth - 1)
-    val settledMonth by remember(years, year, month) {
+    val settledMonth = remember(years, year, month) {
         derivedStateOf {
             if (year.isScrollInProgress || month.isScrollInProgress) {
                 null
@@ -134,7 +152,7 @@ private fun DateSelectionDialog(date: LocalDate, onSelect: (LocalDate) -> Unit, 
                 YearMonth.of(years.first + year.centeredIndex(), monthAt(month.centeredIndex()))
             }
         }
-    }
+    }.value
     var savedDayCycle by rememberSaveable(stateSaver = DayWheelCycleSaver) {
         mutableStateOf(DayWheelCycle(date.lengthOfMonth()))
     }
@@ -145,43 +163,26 @@ private fun DateSelectionDialog(date: LocalDate, onSelect: (LocalDate) -> Unit, 
     } else savedDayCycle
     SideEffect { savedDayCycle = dayCycle }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.edit_anniversary_date)) },
-        text = {
-            DateWheels(years, year, month, day, dayCycle)
-        },
-        confirmButton = {
-            TextButton(
-                enabled = settledMonth != null && !day.isScrollInProgress,
-                onClick = {
-                    settledMonth?.let {
-                        val dayOfMonth = dayCycle.dayAt(day.centeredIndex()).coerceAtMost(it.lengthOfMonth())
-                        onSelect(it.atDay(dayOfMonth))
-                    }
-                },
-            ) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+    val selectedDate by remember(settledMonth, day, dayCycle) {
+        derivedStateOf {
+            if (day.isScrollInProgress) null else settledMonth?.atDay(dayCycle.dayAt(day.centeredIndex()))
+        }
+    }
+    return DateWheelState(years, year, month, day, dayCycle, selectedDate)
 }
 
 @Composable
-private fun DateWheels(
-    years: IntRange,
-    year: LazyListState,
-    month: LazyListState,
-    day: LazyListState,
-    dayCycle: DayWheelCycle,
+internal fun DateWheels(
+    state: DateWheelState,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val rowHeight = titleControlHeight()
     val yearLabel = stringResource(R.string.date_wheel_year)
     val monthLabel = stringResource(R.string.date_wheel_month)
     val dayLabel = stringResource(R.string.date_wheel_day)
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
     ) {
         Row(Modifier.fillMaxWidth()) {
@@ -192,14 +193,15 @@ private fun DateWheels(
         Box(Modifier.fillMaxWidth()) {
             Box(
                 Modifier.align(Alignment.Center).fillMaxWidth().height(rowHeight)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(dateWheelRadius)),
+                    .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium),
             )
             Row(Modifier.fillMaxWidth()) {
-                DateWheel(Modifier.weight(1f), year, years.last - years.first + 1, yearLabel, rowHeight) {
+                val years = state.years
+                DateWheel(Modifier.weight(1f), state.year, years.last - years.first + 1, yearLabel, rowHeight, enabled) {
                     years.first + it
                 }
-                DateWheel(Modifier.weight(1f), month, LoopItemCount, monthLabel, rowHeight, ::monthAt)
-                DateWheel(Modifier.weight(1f), day, LoopItemCount, dayLabel, rowHeight, dayCycle::dayAt)
+                DateWheel(Modifier.weight(1f), state.month, LoopItemCount, monthLabel, rowHeight, enabled, ::monthAt)
+                DateWheel(Modifier.weight(1f), state.day, LoopItemCount, dayLabel, rowHeight, enabled, state.dayCycle::dayAt)
             }
         }
     }
@@ -212,6 +214,7 @@ private fun DateWheel(
     itemCount: Int,
     unit: String,
     rowHeight: Dp,
+    enabled: Boolean,
     valueAt: (Int) -> Int,
 ) {
     val scope = rememberCoroutineScope()
@@ -221,6 +224,7 @@ private fun DateWheel(
     LazyColumn(
         modifier = modifier.height(rowHeight * 3),
         state = state,
+        userScrollEnabled = enabled,
         contentPadding = PaddingValues(vertical = rowHeight),
         flingBehavior = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Center),
     ) {
@@ -230,7 +234,7 @@ private fun DateWheel(
             val description = stringResource(R.string.date_wheel_value, value, unit)
             Box(
                 modifier = Modifier.fillMaxWidth().height(rowHeight)
-                    .clickable { scope.launch { state.animateScrollToItem(index) } }
+                    .clickable(enabled = enabled) { scope.launch { state.animateScrollToItem(index) } }
                     .semantics {
                         selected = isSelected
                         contentDescription = description

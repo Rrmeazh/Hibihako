@@ -2,6 +2,7 @@ package io.hibihako.app.ui
 
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -91,7 +92,7 @@ internal fun CacheSettings(cache: AppCache) {
             )
         }
         Button(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = spacingLarge, vertical = spacingSmall),
+            modifier = Modifier.fillMaxWidth().padding(start = spacingLarge, top = spacingSmall, end = spacingLarge),
             enabled = !clearing && targets.isNotEmpty(),
             onClick = {
                 clearing = true

@@ -1,6 +1,7 @@
 package io.hibihako.app.ui
 
 import android.app.WallpaperManager
+import android.content.Context
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
@@ -25,7 +26,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.AndroidFont
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontLoadingStrategy
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
@@ -130,13 +136,42 @@ private fun wallpaperColorScheme(dark: Boolean): ColorScheme {
 }
 
 internal val LocalAppTypeface = staticCompositionLocalOf<Typeface?> { null }
+internal val baseTypography = Typography()
+
+// Preserve a heavier base face, including the user's global bold setting.
+internal fun appFontWeight(base: Int, requested: FontWeight): Int {
+    if (requested == FontWeight.Normal) return base
+    val extra = (base - FontWeight.Normal.weight).coerceAtLeast(0)
+    return (requested.weight + extra).coerceAtMost(1000)
+}
+
+internal fun Typeface.forWeight(requested: FontWeight): Typeface = when {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+        val target = appFontWeight(weight, requested)
+        if (target == weight) this else Typeface.create(this, target, isItalic)
+    }
+    requested >= FontWeight.SemiBold -> Typeface.create(this, style or Typeface.BOLD)
+    else -> this
+}
+
+// FontFamily(typeface) always returns the same face, even for an explicit fontWeight.
+private class AppFont(val face: Typeface, override val weight: FontWeight) :
+    AndroidFont(FontLoadingStrategy.Blocking, Loader, FontVariation.Settings()) {
+    override val style = FontStyle.Normal
+
+    private object Loader : TypefaceLoader {
+        override fun loadBlocking(context: Context, font: AndroidFont) = (font as AppFont).face
+        override suspend fun awaitLoad(context: Context, font: AndroidFont) = loadBlocking(context, font)
+    }
+}
 
 @Composable
 internal fun AppFontTheme(typeface: Typeface?, content: @Composable () -> Unit) {
     val typography = remember(typeface) {
-        val base = Typography()
+        val base = baseTypography
         if (typeface == null) return@remember base
-        val family = FontFamily(typeface)
+        val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
+        val family = FontFamily(weights.map { AppFont(typeface.forWeight(it), it) })
         base.copy(
             displayLarge = base.displayLarge.copy(fontFamily = family),
             displayMedium = base.displayMedium.copy(fontFamily = family),

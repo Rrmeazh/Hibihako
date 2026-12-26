@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -116,7 +115,7 @@ private fun HistoryList(date: LocalDate, source: HistorySource, events: List<His
         modifier = modifier,
         contentPadding = PaddingValues(
             start = contentHorizontalPadding, end = contentHorizontalPadding,
-            top = spacingSmall, bottom = spacingExtraLarge,
+            top = cardGap, bottom = spacingExtraLarge,
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(cardGap),
@@ -142,7 +141,7 @@ private fun HistoryList(date: LocalDate, source: HistorySource, events: List<His
         items(events) { event ->
             Surface(
                 modifier = Modifier.contentWidth(),
-                shape = RoundedCornerShape(smallCardCornerRadius),
+                shape = MaterialTheme.shapes.large,
                 border = BorderStroke(outlineWidth, colors.outlineVariant),
             ) {
                 Column(

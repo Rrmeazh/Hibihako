@@ -71,7 +71,7 @@ internal fun AppearanceEditor(
     ) {
         Text(
             stringResource(hint),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = spacingSmall),
+            modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

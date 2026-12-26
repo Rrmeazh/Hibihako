@@ -16,6 +16,7 @@ import android.text.TextUtils
 import android.text.style.RelativeSizeSpan
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import androidx.core.graphics.withSave
 import io.hibihako.app.data.BackgroundPhoto
@@ -228,7 +229,8 @@ private fun CardOptions.textPaint(color: Int, size: Float, medium: Boolean = fal
     TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         this.color = color
         textSize = size
-        typeface = this@textPaint.typeface ?: Typeface.create(if (medium) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+        typeface = this@textPaint.typeface?.forWeight(if (medium) FontWeight.Medium else FontWeight.Normal)
+            ?: Typeface.create(if (medium) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
     }
 
 private fun Canvas.drawCentered(text: String, x: Float, centerY: Float, paint: TextPaint) {
