@@ -458,7 +458,7 @@ internal fun HomeScreen(
             BoxWithConstraints(Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets).homeBarWidth()) {
                 val tagMaxWidth = minOf(maxWidth, contentMaxWidth) * tagWidthFraction
                 TopAppBar(
-                    expandedHeight = barHeight,
+                    expandedHeight = titleControlHeight(),
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
                     title = {
                         Row(
@@ -503,7 +503,7 @@ internal fun HomeScreen(
             Surface(modifier = Modifier.imePadding(), color = colors.surfaceContainer) {
                 Row(
                     modifier = Modifier.windowInsetsPadding(BottomAppBarDefaults.windowInsets).homeBarWidth()
-                        .height(barHeight).padding(horizontal = spacingExtraSmall),
+                        .height(controlHeight).padding(horizontal = spacingExtraSmall),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -582,7 +582,7 @@ private fun HomeActionButton(@StringRes label: Int, icon: Painter, onClick: (() 
     IconButton(
         onClick = { onClick?.invoke() },
         enabled = onClick != null,
-        modifier = Modifier.size(barHeight),
+        modifier = Modifier.size(controlHeight),
     ) {
         Icon(icon, contentDescription = stringResource(label), modifier = Modifier.size(actionIconSize))
     }
@@ -667,7 +667,10 @@ private fun TagSelector(
     val all = stringResource(R.string.all_tags)
     val untagged = stringResource(R.string.untagged)
     Box(modifier) {
-        TextButton(onClick = { expanded = true }) {
+        TextButton(
+            onClick = { expanded = true },
+            contentPadding = PaddingValues(horizontal = spacingMedium, vertical = spacingExtraSmall),
+        ) {
             Text(
                 text = selectedTag ?: all,
                 modifier = Modifier.weight(1f, fill = false),

@@ -1,6 +1,22 @@
 package io.hibihako.app.ui
 
-internal enum class CardMode { Compact, Standard }
+internal enum class CardMode(
+    marginScale: Double = 1.0,
+    textScale: Double = 1.0,
+    tagScale: Double = 1.0,
+    val countdownScale: Double = 1.0,
+    panelGapScale: Float = 1f,
+) {
+    Compact,
+    Standard(standardMarginScale, standardTextScale, standardTagScale, standardCountdownScale, standardPanelGapScale);
+
+    val marginFraction = compactMarginFraction * marginScale
+    val titleFraction = compactTitleFraction * textScale
+    val dateFraction = compactDateFraction * textScale
+    val tagFraction = compactTagFraction * tagScale
+    val tagPaddingFraction = compactTagPaddingFraction * tagScale
+    val panelGap = compactPanelGap * panelGapScale
+}
 
 /** All dimensions use the same coordinate system as the measured text. */
 internal class AnniversaryCardLayout(
@@ -11,8 +27,7 @@ internal class AnniversaryCardLayout(
     tagHeight: Float,
     brandHeight: Float,
 ) {
-    private val panelGap = if (mode == CardMode.Compact) compactPanelGap else standardPanelGap
-    private val gapCount = 2 * squareEdgeGaps + 2 * panelGap +
+    private val gapCount = 2 * squareEdgeGaps + 2 * mode.panelGap +
         (if (tagHeight > 0) 1 else 0) + (if (brandHeight > 0) 1 else 0)
     private val remaining = side - titleHeight - dateHeight - tagHeight - brandHeight
 
@@ -22,8 +37,8 @@ internal class AnniversaryCardLayout(
     )
     private val gap = (remaining - panelHeight) / gapCount
     val titleTop = squareEdgeGaps * gap
-    val panelTop = titleTop + titleHeight + panelGap * gap
-    val dateTop = panelTop + panelHeight + panelGap * gap
+    val panelTop = titleTop + titleHeight + mode.panelGap * gap
+    val dateTop = panelTop + panelHeight + mode.panelGap * gap
     val tagTop = dateTop + dateHeight + gap
 
     // Shift the brand towards the bottom, especially when the date is the only footer row.

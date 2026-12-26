@@ -3,7 +3,6 @@ package io.hibihako.app.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
@@ -29,9 +28,9 @@ internal fun ContentTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
-        expandedHeight = barHeight,
+        expandedHeight = titleControlHeight(),
         modifier = Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)
-            .padding(horizontal = contentHorizontalPadding).wrapContentWidth().contentWidth(),
+            .wrapContentWidth().contentWidth(),
         title = { if (title != null) Text(stringResource(title)) },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         navigationIcon = {

@@ -151,7 +151,7 @@ private fun DirectionRow(selected: DateDirection, onSelect: (DateDirection) -> U
         Text(stringResource(R.string.date_calculator_direction), Modifier.weight(1f))
         DateDirection.entries.forEach { option ->
             Row(
-                Modifier.heightIn(min = fieldMinHeight)
+                Modifier.heightIn(min = OutlinedTextFieldDefaults.MinHeight)
                     .selectable(selected == option, role = Role.RadioButton) { onSelect(option) }
                     .padding(start = spacingLarge),
                 verticalAlignment = Alignment.CenterVertically,

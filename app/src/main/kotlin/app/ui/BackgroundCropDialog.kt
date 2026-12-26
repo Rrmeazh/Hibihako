@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,14 +29,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import io.hibihako.app.data.BackgroundImage
 import io.hibihako.app.data.BackgroundPhoto
@@ -79,22 +74,21 @@ internal fun BackgroundCropDialog(
     val currentPhoto = source?.takeIf { it.uri == uri }
     val photo = currentPhoto?.photo
     val bitmap = photo?.bitmap
-    val maxPreviewSize = minOf(cropPreviewMaxSize, LocalConfiguration.current.screenHeightDp.dp * cropPreviewHeightFraction)
     val previewLabel = stringResource(R.string.crop_background_preview)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.crop_background)) },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(spacingSmall),
             ) {
+                val preview = Modifier.weight(1f, fill = false).aspectRatio(1f)
                 if (bitmap != null) {
                     val photo = remember(bitmap) { bitmap.asImageBitmap() }
                     Canvas(
-                        Modifier.widthIn(max = maxPreviewSize).fillMaxWidth().aspectRatio(1f)
-                            .semantics { contentDescription = previewLabel }
+                        preview.semantics { contentDescription = previewLabel }
                             .pointerInput(bitmap) {
                                 detectTransformGestures { centroid, pan, zoomChange, _ ->
                                     val viewport = size.width.toFloat()
@@ -131,10 +125,7 @@ internal fun BackgroundCropDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    Box(
-                        modifier = Modifier.widthIn(max = maxPreviewSize).fillMaxWidth().aspectRatio(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    Box(modifier = preview, contentAlignment = Alignment.Center) {
                         if (currentPhoto == null) CircularProgressIndicator()
                         else Text(stringResource(R.string.background_failed), color = MaterialTheme.colorScheme.error)
                     }

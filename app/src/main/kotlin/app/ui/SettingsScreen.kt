@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -59,6 +60,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -463,7 +465,7 @@ internal fun UpdateAvailableDialog(
             val spacing = Arrangement.spacedBy(spacingMedium)
             if (onDisable == null || onIgnore == null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = spacing) {
-                    val capsule = Modifier.weight(1f).height(updateButtonHeight)
+                    val capsule = Modifier.weight(1f).height(controlHeight)
                     OutlinedButton(onClick = onDismiss, modifier = capsule, border = border, contentPadding = padding) {
                         OptionLabel(R.string.cancel)
                     }
@@ -471,9 +473,9 @@ internal fun UpdateAvailableDialog(
                 }
             } else {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacingSmall)) {
-                    DownloadButton(Modifier.fillMaxWidth().height(updateButtonHeight))
+                    DownloadButton(Modifier.fillMaxWidth().height(controlHeight))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = spacing) {
-                        val capsule = Modifier.weight(1f).height(updateButtonHeight)
+                        val capsule = Modifier.weight(1f).height(controlHeight)
                         OutlinedButton(onClick = onDisable, modifier = capsule, border = border, contentPadding = padding) {
                             OptionLabel(R.string.disable_update_reminders)
                         }
@@ -810,7 +812,8 @@ internal fun SettingControlRow(
     control: @Composable () -> Unit,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().height(settingsControlHeight).padding(horizontal = spacingLarge),
+        modifier = modifier.fillMaxWidth().heightIn(min = OutlinedTextFieldDefaults.MinHeight)
+            .padding(horizontal = spacingLarge),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacingSmall),
     ) {

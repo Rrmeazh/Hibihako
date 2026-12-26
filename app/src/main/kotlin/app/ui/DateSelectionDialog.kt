@@ -25,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -94,7 +94,7 @@ internal fun DateField(
             keyboard?.hide()
             choosingDate = true
         },
-        modifier = Modifier.fillMaxWidth().heightIn(min = if (grouped) fieldMinHeight else 0.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (grouped) OutlinedTextFieldDefaults.MinHeight else 0.dp)
             .semantics { contentDescription = "$fieldName $value" },
         enabled = enabled,
         shape = if (grouped) RectangleShape else CircleShape,
@@ -176,10 +176,7 @@ private fun DateWheels(
     day: LazyListState,
     dayCycle: DayWheelCycle,
 ) {
-    val rowHeight = with(LocalDensity.current) {
-        maxOf(dateWheelMinRowHeight, MaterialTheme.typography.titleLarge.lineHeight.toDp() + spacingSmall)
-            .roundToPx().toDp()
-    }
+    val rowHeight = titleControlHeight()
     val yearLabel = stringResource(R.string.date_wheel_year)
     val monthLabel = stringResource(R.string.date_wheel_month)
     val dayLabel = stringResource(R.string.date_wheel_day)

@@ -75,10 +75,9 @@ internal class CardRenderer(
     private val center = width / 2
 
     // Round to Canvas precision only after scaling to avoid shifting glyph edges.
-    private fun scaled(compactFraction: Double, standardFraction: Double, base: Float = width) =
-        (base * (if (compact) compactFraction else standardFraction)).toFloat()
+    private fun scaled(fraction: Double) = (width * fraction).toFloat()
 
-    private val margin = scaled(compactMarginFraction, standardMarginFraction)
+    private val margin = scaled(card.mode.marginFraction)
     private val contentWidth = width - 2 * margin
     private val foreground = card.background.foreground(Color(card.textColor))
     private val custom = card.background.isCustom
@@ -91,7 +90,7 @@ internal class CardRenderer(
     }
     private val bounds = RectF(0f, 0f, width, width)
 
-    private val titleSize = scaled(compactTitleFraction, standardTitleFraction)
+    private val titleSize = scaled(card.mode.titleFraction)
     private val title = run {
         val titlePaint = card.textPaint(textColor, titleSize, medium = !compact)
         val text = SpannableStringBuilder(card.title)
@@ -109,19 +108,15 @@ internal class CardRenderer(
     private val titleHeight = if (compact) {
         maxOf(title.height.toFloat(), titleSize * compactTitleHeightScale)
     } else title.height.toFloat()
-    private val dateSize = scaled(compactDateFraction, standardDateFraction)
+    private val dateSize = scaled(card.mode.dateFraction)
     private val datePaint = card.textPaint(if (compact) card.dateColor else textColor, dateSize).apply {
         val measured = measureText(card.date)
         if (measured > contentWidth) textSize *= contentWidth / measured
     }
     private val dateBounds = Rect().also { datePaint.getTextBounds(card.date, 0, card.date.length, it) }
     private val dateHeight = maxOf(dateSize, dateBounds.height().toFloat())
-    private val tagPadding = scaled(compactTagPaddingFraction, standardTagPaddingFraction)
-    private val tagPaint = card.textPaint(
-        card.tagColors.text.toArgb(),
-        scaled(compactTagFraction, standardTagFraction),
-        medium = true,
-    )
+    private val tagPadding = scaled(card.mode.tagPaddingFraction)
+    private val tagPaint = card.textPaint(card.tagColors.text.toArgb(), scaled(card.mode.tagFraction), medium = true)
     private val tag = card.tag?.let {
         val maxWidth = minOf(contentWidth - 2 * tagPadding, width * squareTagWidthFraction)
         TextUtils.ellipsize(it, tagPaint, maxWidth, TextUtils.TruncateAt.END).toString()
@@ -137,11 +132,9 @@ internal class CardRenderer(
     private val countdown = run {
         val inset = card.countdownShape.inset(panelWidth, layout.panelHeight)
         val available = panelWidth - 2 * inset - width * countdownInsetFraction
-        val size = minOf(
-            scaled(compactCountdownSideFraction, standardCountdownSideFraction),
-            scaled(compactCountdownHeightFraction, standardCountdownHeightFraction, base = layout.panelHeight),
-        )
-        CountdownText(card, if (custom) textColor else card.panelTextColor, size, available, layout.panelHeight)
+        val baseSize = minOf(width * countdownSideFraction, layout.panelHeight * countdownHeightFraction)
+        val size = baseSize * card.mode.countdownScale
+        CountdownText(card, if (custom) textColor else card.panelTextColor, size.toFloat(), available, layout.panelHeight)
     }
     private val tagHalfWidth = tagPaint.measureText(tag.orEmpty()) / 2 + tagPadding
     private val drawBrand: (Canvas.() -> Unit)? = card.brandName?.let { label ->

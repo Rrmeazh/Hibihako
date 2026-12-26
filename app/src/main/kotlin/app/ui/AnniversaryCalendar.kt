@@ -1,6 +1,7 @@
 package io.hibihako.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,15 +13,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,19 +34,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.materialkolor.hct.Hct
 import com.materialkolor.ktx.toColor
 import com.materialkolor.ktx.toHct
@@ -55,7 +61,7 @@ import java.io.Serializable
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.TextStyle
+import java.time.format.TextStyle.NARROW
 import java.util.Locale
 
 internal data class CalendarSelection(val month: YearMonth, val day: Int? = null) : Serializable
@@ -80,62 +86,54 @@ internal fun AnniversaryCalendar(
     val visible = byDay[selectedDay] ?: events
 
     val calendar: @Composable (Modifier) -> Unit = { panelModifier ->
-        BoxWithConstraints(panelModifier) {
-            // Only the stacked layout needs to reserve height for the event list.
-            val eventSpace = if (sideBySide) 0.dp else minOf(calendarEventSpace, maxHeight * calendarEventFraction)
-            val availableHeight = maxHeight - eventSpace
-            // In short windows, scroll the square instead of flattening it.
-            val viewport = if (availableHeight < maxWidth) {
-                Modifier.heightIn(max = availableHeight).verticalScroll(rememberScrollState())
-            } else Modifier
-            MonthPanel(
-                month = month,
-                side = maxWidth,
-                today = today,
-                byDay = byDay,
-                selectedDay = selectedDay,
-                onSelect = {
-                    listState.requestScrollToItem(0)
-                    onSelect(it)
-                },
-                modifier = viewport.fillMaxWidth().aspectRatio(1f),
-            )
+        MonthPanel(month, today, byDay, selectedDay, modifier = panelModifier) {
+            listState.requestScrollToItem(0)
+            onSelect(it)
         }
     }
-    val eventList: @Composable (Modifier) -> Unit = { listModifier ->
+    Row(modifier.padding(top = cardGap), horizontalArrangement = Arrangement.spacedBy(cardGap)) {
+        if (sideBySide) {
+            calendar(Modifier.weight(1f).verticalScroll(rememberScrollState()))
+        }
+        // A short window scrolls the month and its events as one list.
+        var viewportHeight by remember { mutableIntStateOf(0) }
+        var headerHeight by remember { mutableIntStateOf(0) }
+        var firstHeight by remember { mutableIntStateOf(0) }
+        val firstRow = if (sideBySide) Modifier else Modifier.onSizeChanged { firstHeight = it.height }
+        val header: @Composable () -> Unit = {
+            calendar(
+                Modifier.onSizeChanged { headerHeight = it.height }
+                    .background(MaterialTheme.colorScheme.background).padding(bottom = cardGap),
+            )
+        }
         LazyVerticalGrid(
             columns = GridCells.Fixed(1),
             state = listState,
-            modifier = listModifier,
+            modifier = Modifier.weight(1f).onSizeChanged { viewportHeight = it.height },
             contentPadding = PaddingValues(bottom = spacingExtraLarge),
-            verticalArrangement = Arrangement.spacedBy(cardGap),
         ) {
+            if (!sideBySide) {
+                if (headerHeight + firstHeight <= viewportHeight) {
+                    stickyHeader(key = "month") { header() }
+                } else {
+                    item(key = "month") { header() }
+                }
+            }
             if (events.isEmpty()) {
                 item {
                     Text(
                         stringResource(R.string.calendar_no_events),
-                        modifier = Modifier.padding(top = cardGap),
+                        modifier = firstRow,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
                 }
             }
-            items(visible, key = { it.id }) { record ->
-                AnniversaryCard(record, today, onClick = { onOpen(record.id) })
+            itemsIndexed(visible, key = { _, record -> record.id }) { index, record ->
+                Box(if (index == 0) firstRow else Modifier.padding(top = cardGap)) {
+                    AnniversaryCard(record, today, onClick = { onOpen(record.id) })
+                }
             }
-        }
-    }
-
-    val layout = modifier.padding(top = cardGap)
-    if (sideBySide) {
-        Row(layout, horizontalArrangement = Arrangement.spacedBy(cardGap)) {
-            calendar(Modifier.weight(1f))
-            eventList(Modifier.weight(1f))
-        }
-    } else {
-        Column(layout, verticalArrangement = Arrangement.spacedBy(cardGap)) {
-            calendar(Modifier.fillMaxWidth())
-            eventList(Modifier.weight(1f).fillMaxWidth())
         }
     }
 }
@@ -144,15 +142,13 @@ internal fun AnniversaryCalendar(
 @Composable
 private fun MonthPanel(
     month: YearMonth,
-    side: Dp,
     today: LocalDate,
     byDay: Map<Int, List<AnniversaryCardData>>,
     selectedDay: Int?,
-    onSelect: (CalendarSelection) -> Unit,
     modifier: Modifier = Modifier,
+    onSelect: (CalendarSelection) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val dayHeight = side / calendarRowDivisor
     val yearsByDay = remember(byDay) {
         byDay.mapValues { (_, events) -> events.map { it.date.year }.distinct() }
     }
@@ -171,12 +167,9 @@ private fun MonthPanel(
         shape = RoundedCornerShape(cardCornerRadius),
         border = BorderStroke(outlineWidth, colors.outlineVariant),
     ) {
-        val scroll = rememberScrollState()
         Column(
-            Modifier.verticalScroll(scroll, enabled = scroll.maxValue > 0)
-                .heightIn(min = side)
-                .padding(horizontal = calendarHorizontalPadding, vertical = spacingSmall),
-            verticalArrangement = Arrangement.SpaceEvenly,
+            Modifier.fillMaxWidth().padding(horizontal = calendarHorizontalPadding, vertical = spacingSmall),
+            verticalArrangement = Arrangement.spacedBy(spacingSmall),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { onSelect(CalendarSelection(month.minusMonths(1))) }) {
@@ -192,10 +185,10 @@ private fun MonthPanel(
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.calendar_next))
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = spacingExtraSmall)) {
+            Row(Modifier.fillMaxWidth()) {
                 DayOfWeek.values().forEach { weekday ->
                     Text(
-                        weekday.getDisplayName(TextStyle.NARROW, Locale.SIMPLIFIED_CHINESE),
+                        weekday.getDisplayName(NARROW, Locale.SIMPLIFIED_CHINESE),
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.titleMedium,
@@ -203,34 +196,10 @@ private fun MonthPanel(
                     )
                 }
             }
-            val offset = month.atDay(1).dayOfWeek.value - 1
-            val lastCell = offset + month.lengthOfMonth()
-            for (weekStart in 0 until lastCell step 7) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    repeat(7) { column ->
-                        val day = weekStart + column - offset + 1
-                        val cell = Modifier.weight(1f)
-                        if (day in 1..month.lengthOfMonth()) {
-                            CalendarDay(
-                                day = day,
-                                description = stringResource(
-                                    R.string.calendar_day_events, month.monthValue, day, byDay[day].orEmpty().size,
-                                ),
-                                isToday = month.atDay(day) == today,
-                                isSelected = selectedDay == day,
-                                dots = yearsByDay[day].orEmpty().map(yearColors::getValue),
-                                modifier = cell.heightIn(min = dayHeight),
-                                onClick = {
-                                    onSelect(CalendarSelection(month, day.takeUnless { it == selectedDay }))
-                                },
-                            )
-                        } else Spacer(cell)
-                    }
-                }
-            }
+            CalendarDays(month, today, selectedDay, byDay, yearsByDay, yearColors, onSelect)
             if (years.isNotEmpty()) {
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(top = yearLegendTopPadding),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(yearLegendGap, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
                 ) {
@@ -251,7 +220,62 @@ private fun MonthPanel(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CalendarDays(
+    month: YearMonth,
+    today: LocalDate,
+    selectedDay: Int?,
+    byDay: Map<Int, List<AnniversaryCardData>>,
+    yearsByDay: Map<Int, List<Int>>,
+    yearColors: Map<Int, Color>,
+    onSelect: (CalendarSelection) -> Unit,
+) {
+    val style = MaterialTheme.typography.bodyLarge
+    val measurer = rememberTextMeasurer()
+    // Measure once for all cells so one- and two-digit dates always use the same size.
+    val widest = remember(measurer, style) {
+        measurer.measure((10..31).joinToString("\n"), style).size.width
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val cellWidth = constraints.maxWidth / 7
+        val lineHeight = with(density) { style.lineHeight.toPx() }
+        val inset = with(density) { (spacingExtraSmall / 2).toPx() }
+        val contentSize = maxOf(lineHeight, widest.toFloat())
+        val scale = ((cellWidth - inset) / contentSize).coerceIn(0f, 1f)
+        val diameter = with(density) { minOf(cellWidth.toFloat(), contentSize + inset).toDp() }
+        val dayStyle = if (scale == 1f) style else with(density) {
+            style.copy(fontSize = (style.fontSize.toPx() * scale).toSp(), lineHeight = (lineHeight * scale).toSp())
+        }
+        val offset = month.atDay(1).dayOfWeek.value - 1
+        Column(verticalArrangement = Arrangement.spacedBy(spacingExtraSmall)) {
+            for (weekStart in 0 until offset + month.lengthOfMonth() step 7) {
+                Row(Modifier.fillMaxWidth()) {
+                    repeat(7) { column ->
+                        val day = weekStart + column - offset + 1
+                        val cell = Modifier.weight(1f)
+                        if (day in 1..month.lengthOfMonth()) {
+                            CalendarDay(
+                                day = day,
+                                description = stringResource(
+                                    R.string.calendar_day_events, month.monthValue, day, byDay[day].orEmpty().size,
+                                ),
+                                isToday = month.atDay(day) == today,
+                                isSelected = selectedDay == day,
+                                dots = yearsByDay[day].orEmpty().map(yearColors::getValue),
+                                diameter = diameter,
+                                style = dayStyle,
+                                modifier = cell,
+                                onClick = { onSelect(CalendarSelection(month, day.takeUnless { it == selectedDay })) },
+                            )
+                        } else Spacer(cell)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun CalendarDay(
     day: Int,
@@ -259,13 +283,15 @@ private fun CalendarDay(
     isToday: Boolean,
     isSelected: Boolean,
     dots: List<Color>,
+    diameter: Dp,
+    style: TextStyle,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
-        modifier = modifier.clip(RoundedCornerShape(calendarDayRadius))
-            .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
+        modifier = modifier
+            .background(if (isSelected) colors.secondaryContainer else Color.Transparent, RoundedCornerShape(calendarDayRadius))
             .then(if (dots.isNotEmpty()) Modifier.clickable(onClick = onClick) else Modifier)
             .clearAndSetSemantics {
                 contentDescription = description
@@ -275,13 +301,15 @@ private fun CalendarDay(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            modifier = Modifier.size(todayDiameter)
+            modifier = Modifier.size(diameter)
                 .background(if (isToday) colors.primaryContainer else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 day.toString(),
-                style = MaterialTheme.typography.bodyLarge,
+                style = style,
+                maxLines = 1,
+                softWrap = false,
                 color = when {
                     isToday -> colors.onPrimaryContainer
                     isSelected -> colors.onSecondaryContainer
@@ -289,13 +317,43 @@ private fun CalendarDay(
                 },
             )
         }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth().heightIn(min = yearDotMinHeight)
-                .padding(start = yearDotGap, end = yearDotGap, top = yearDotVerticalGap),
-            horizontalArrangement = Arrangement.spacedBy(yearDotGap, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(yearDotVerticalGap),
-        ) {
-            dots.forEach { YearDot(it) }
+        YearDots(dots)
+    }
+}
+
+@Composable
+private fun YearDots(dots: List<Color>) {
+    val overflowColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val height = yearDotSize * yearDotMaxRows + yearDotVerticalGap * (yearDotMaxRows - 1)
+    Canvas(
+        Modifier.fillMaxWidth().padding(horizontal = yearDotGap).padding(top = yearDotVerticalGap).height(height),
+    ) {
+        val diameter = yearDotSize.toPx()
+        layoutYearDots(size.width.toDp(), dots.size) { index, dx, dy ->
+            val point = center + Offset(dx.toPx(), dy.toPx())
+            if (index != null) {
+                drawCircle(dots[index], diameter / 2, point)
+            } else {
+                // Keep the ellipsis within one dot even at large font scales.
+                for (i in -1..1) drawCircle(overflowColor, diameter / 8, point + Offset(i * diameter / 3, 0f))
+            }
+        }
+    }
+}
+
+// Offsets are relative to the center of the reserved area. A null index represents overflow.
+internal inline fun layoutYearDots(width: Dp, years: Int, place: (Int?, Dp, Dp) -> Unit) {
+    val step = yearDotSize + yearDotGap
+    val perRow = ((width + yearDotGap) / step).toInt().coerceAtLeast(1)
+    val count = minOf(years, perRow * yearDotMaxRows)
+    val rows = (count + perRow - 1) / perRow
+    repeat(rows) { row ->
+        val dy = (yearDotSize + yearDotVerticalGap) * (row - (rows - 1) / 2f)
+        val columns = minOf(perRow, count - row * perRow)
+        repeat(columns) { column ->
+            val dx = step * (column - (columns - 1) / 2f)
+            val index = row * perRow + column
+            place(if (index == count - 1 && count < years) null else index, dx, dy)
         }
     }
 }
