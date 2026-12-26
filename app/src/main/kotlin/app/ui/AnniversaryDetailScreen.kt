@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -158,7 +157,7 @@ internal fun AnniversaryDetailScreen(
                 Surface(
                     modifier = Modifier.contentWidth(),
                     shape = MaterialTheme.shapes.extraLarge,
-                    border = BorderStroke(outlineWidth, colors.outlineVariant),
+                    border = cardBorder(),
                 ) {
                     Column {
                         Box(

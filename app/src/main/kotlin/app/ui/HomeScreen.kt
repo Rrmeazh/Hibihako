@@ -8,7 +8,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -718,7 +717,7 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(outlineWidth, colors.outlineVariant),
+        border = cardBorder(),
     ) {
         Column(
             modifier = (if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
@@ -824,12 +823,11 @@ private fun AnniversaryTag(tag: String?, style: TextStyle) {
 
 @Composable
 private fun AnniversarySquare(record: AnniversaryCardData, today: LocalDate, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         modifier = Modifier.aspectRatio(1f),
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(outlineWidth, colors.outlineVariant),
+        border = cardBorder(),
     ) {
         AnniversaryCardPreview(
             options = anniversaryCardOptions(record, today, mode = CardMode.Compact),

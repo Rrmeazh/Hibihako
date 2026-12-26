@@ -8,28 +8,16 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,7 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -93,14 +80,11 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -116,7 +100,6 @@ import io.hibihako.app.data.exportResolutions
 import io.hibihako.app.data.hibihakoProjectUrl
 import io.hibihako.app.data.latestReleaseUrl
 import java.time.LocalDate
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal enum class SettingsPage { Main, ThemeColor, Fonts, AppIcon, Tags, About }
@@ -404,7 +387,7 @@ internal fun AppIcon(modifier: Modifier = Modifier, custom: Bitmap? = LocalAppIc
     Image(icon, contentDescription = null, modifier = modifier.clip(RoundedCornerShape(appIconCornerPercent)))
 }
 
-private fun Context.openLink(url: String) {
+internal fun Context.openLink(url: String) {
     try {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (_: ActivityNotFoundException) {
@@ -424,7 +407,7 @@ internal fun UpdateAvailableDialog(
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.border(outlineWidth, colors.outlineVariant, AlertDialogDefaults.shape),
+        modifier = Modifier.border(cardBorder(), AlertDialogDefaults.shape),
         containerColor = colors.surface,
         title = { Text(stringResource(R.string.update_available), modifier = Modifier.fillMaxWidth()) },
         text = {
@@ -501,20 +484,13 @@ internal fun AboutScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
-    var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
+    var availableTag by remember { mutableStateOf<String?>(null) }
 
-    val notice = when (updateResult) {
-        UpdateResult.UpToDate -> R.string.github_no_update
-        UpdateResult.NoPublicRelease -> R.string.no_github_release
-        UpdateResult.UnknownVersion -> R.string.unknown_release_version
-        UpdateResult.Failed -> R.string.update_check_failed
-        is UpdateResult.Available, null -> null
+    fun showToast(@StringRes message: Int) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
-    SettingsLayout(
-        title = R.string.about,
-        onBack = onBack,
-        snackbarHost = { UpdateNotice(notice) { updateResult = null } },
-    ) {
+
+    SettingsLayout(R.string.about, onBack) {
         AppIcon(Modifier.size(appIconSize * 3))
         Text(stringResource(R.string.about_app_name), style = MaterialTheme.typography.headlineSmall)
         Text(
@@ -522,24 +498,30 @@ internal fun AboutScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
-        SettingRow(
-            label = stringResource(R.string.auto_check_updates),
-            enabled = autoCheck != null,
-            leadingIcon = rememberVectorPainter(Icons.Outlined.Notifications),
-            onClick = { onAutoCheckChange(autoCheck != true) },
-        ) {
-            Switch(checked = autoCheck == true, onCheckedChange = null, enabled = autoCheck != null)
+        SettingsCard {
+            SettingsToggle(
+                label = stringResource(R.string.auto_check_updates),
+                checked = autoCheck == true,
+                enabled = autoCheck != null,
+                leadingIcon = rememberVectorPainter(Icons.Outlined.Notifications),
+                onChange = onAutoCheckChange,
+            )
         }
         SettingRow(
             label = stringResource(R.string.check_for_updates),
             enabled = !checking,
             leadingIcon = rememberVectorPainter(Icons.Outlined.Refresh),
             onClick = {
-                updateResult = null
                 checking = true
                 scope.launch {
                     try {
-                        updateResult = checkForUpdates()
+                        when (val result = checkForUpdates()) {
+                            is UpdateResult.Available -> availableTag = result.tag
+                            UpdateResult.UpToDate -> showToast(R.string.github_no_update)
+                            UpdateResult.NoPublicRelease -> showToast(R.string.no_github_release)
+                            UpdateResult.UnknownVersion -> showToast(R.string.unknown_release_version)
+                            UpdateResult.Failed -> showToast(R.string.update_check_failed)
+                        }
                     } finally {
                         checking = false
                     }
@@ -557,52 +539,12 @@ internal fun AboutScreen(
         ) { context.openLink(hibihakoProjectUrl) }
     }
 
-    (updateResult as? UpdateResult.Available)?.let { result ->
+    availableTag?.let { tag ->
         UpdateAvailableDialog(
-            tag = result.tag,
+            tag = tag,
             installedVersion = version,
-            onDismiss = { updateResult = null },
+            onDismiss = { availableTag = null },
         )
-    }
-}
-
-@Composable
-private fun UpdateNotice(@StringRes message: Int?, onDismiss: () -> Unit) {
-    val transition = updateTransition(message, label = "Update notice")
-    if (message != null && transition.currentState == message) {
-        LaunchedEffect(message) {
-            delay(2_000)
-            onDismiss()
-        }
-    }
-    Box(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = contentHorizontalPadding, vertical = spacingMedium),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        transition.AnimatedContent(
-            contentAlignment = Alignment.Center,
-            transitionSpec = {
-                val enter = fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 4 }
-                val exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { it / 4 }
-                (enter togetherWith exit).using(null)
-            },
-        ) { text ->
-            if (text != null) {
-                Surface(
-                    modifier = Modifier.widthIn(max = contentMaxWidth).semantics { liveRegion = LiveRegionMode.Polite },
-                    shape = MaterialTheme.shapes.extraSmall,
-                    color = MaterialTheme.colorScheme.inverseSurface,
-                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                ) {
-                    Text(
-                        text = stringResource(text),
-                        modifier = Modifier.padding(horizontal = spacingLarge, vertical = spacingMedium),
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -611,7 +553,6 @@ internal fun SettingsLayout(
     @StringRes title: Int,
     onBack: () -> Unit,
     backEnabled: Boolean = true,
-    snackbarHost: @Composable () -> Unit = {},
     bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -619,7 +560,6 @@ internal fun SettingsLayout(
     Scaffold(
         containerColor = colors.background,
         bottomBar = { bottomBar?.invoke() },
-        snackbarHost = snackbarHost,
         topBar = { ContentTopBar(title, onBack, backEnabled) },
     ) { insets ->
         Column(
@@ -709,12 +649,23 @@ private fun SettingRow(
 
 @Composable
 internal fun SettingsCard(content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(outlineWidth, colors.outlineVariant),
+        border = cardBorder(),
         content = content,
+    )
+}
+
+@Composable
+private fun SettingLeadingIcon(icon: Painter?, enabled: Boolean) {
+    if (icon == null) return
+    val colors = MaterialTheme.colorScheme
+    Icon(
+        painter = icon,
+        contentDescription = null,
+        modifier = Modifier.size(actionIconSize),
+        tint = if (enabled) colors.onSurfaceVariant else colors.disabledContentColor,
     )
 }
 
@@ -738,14 +689,7 @@ internal fun SettingsItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacingMedium),
     ) {
-        if (leadingIcon != null) {
-            Icon(
-                painter = leadingIcon,
-                contentDescription = null,
-                modifier = Modifier.size(actionIconSize),
-                tint = if (enabled) colors.onSurfaceVariant else colors.disabledContentColor,
-            )
-        }
+        SettingLeadingIcon(leadingIcon, enabled)
         if (selectedValue == null) {
             SettingsItemLabel(label, labelColor, Modifier.weight(1f), singleLineLabel)
         } else {
@@ -762,12 +706,7 @@ internal fun SettingsItem(
                         horizontalArrangement = Arrangement.spacedBy(spacingSmall, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (swatch != null) {
-                            Spacer(
-                                Modifier.size(colorSwatchSize).background(swatch, CircleShape)
-                                    .border(outlineWidth, colors.outline, CircleShape),
-                            )
-                        }
+                        if (swatch != null) ColorSwatch(swatch)
                         Text(
                             selectedValue,
                             modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
@@ -796,11 +735,18 @@ private fun SettingsItemLabel(label: String, color: Color, modifier: Modifier, s
 }
 
 @Composable
-internal fun SettingsToggle(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SettingsToggle(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    leadingIcon: Painter? = null,
+    onChange: (Boolean) -> Unit,
+) {
     SettingControlRow(
         label,
         enabled,
         Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+        leadingIcon = leadingIcon,
     ) {
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
@@ -811,14 +757,16 @@ internal fun SettingControlRow(
     label: String,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    leadingIcon: Painter? = null,
     control: @Composable () -> Unit,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = OutlinedTextFieldDefaults.MinHeight)
             .padding(horizontal = spacingLarge),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacingSmall),
+        horizontalArrangement = Arrangement.spacedBy(if (leadingIcon == null) spacingSmall else spacingMedium),
     ) {
+        SettingLeadingIcon(leadingIcon, enabled)
         Text(
             label,
             Modifier.weight(1f),

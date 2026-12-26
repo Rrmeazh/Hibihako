@@ -1,12 +1,8 @@
 package io.hibihako.app.ui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
 import android.util.Log
-import android.widget.Toast
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,13 +120,7 @@ private fun HistoryList(date: LocalDate, source: HistorySource, events: List<His
             Column(Modifier.contentWidth()) {
                 Text(date.format(anniversaryDateFormatter), style = type.titleMedium)
                 TextButton(
-                    onClick = {
-                        try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sourceUrl)))
-                        } catch (_: ActivityNotFoundException) {
-                            Toast.makeText(context, R.string.cannot_open_link, Toast.LENGTH_SHORT).show()
-                        }
-                    },
+                    onClick = { context.openLink(sourceUrl) },
                     contentPadding = PaddingValues(0.dp),
                 ) { Text(stringResource(R.string.history_source_attribution, stringResource(source.label))) }
             }
@@ -142,7 +132,7 @@ private fun HistoryList(date: LocalDate, source: HistorySource, events: List<His
             Surface(
                 modifier = Modifier.contentWidth(),
                 shape = MaterialTheme.shapes.large,
-                border = BorderStroke(outlineWidth, colors.outlineVariant),
+                border = cardBorder(),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = spacingLarge, vertical = rowVerticalPadding),

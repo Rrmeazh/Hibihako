@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -113,12 +114,14 @@ internal fun FontSettingsScreen(
                     enabled = enabled,
                     onClick = { chooseFont(false) },
                 ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                HorizontalDivider()
                 SettingsItem(
                     label = stringResource(R.string.fallback_font),
                     selectedValue = draft.fallback?.name ?: stringResource(R.string.system_default),
                     enabled = enabled && supportsFallback && draft.primary != null,
                     onClick = { chooseFont(true) },
                 ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                HorizontalDivider()
                 SettingsToggle(
                     label = stringResource(R.string.bold_font),
                     checked = draft.bold,

@@ -86,8 +86,6 @@
     <string name="palette_primary_container" translatable="false">Primary Container</string>
     <string name="palette_secondary_container" translatable="false">Secondary Container</string>
     <string name="palette_color_value">%1$s · %2$s</string>
-    <string name="copy_color_value">复制色号</string>
-    <string name="color_value_copied">已复制色号</string>
     <string name="theme_preview_event">示例事件_example</string>
     <string name="theme_preview_tag">示例标签_eg</string>
     <string name="theme_color_wallpaper">跟随系统壁纸</string>

@@ -1,7 +1,6 @@
 package io.hibihako.app.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,15 +10,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,9 +58,13 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
 
     HomeBottomSheet(R.string.date_calculator, onDismiss) {
         val focusManager = LocalFocusManager.current
-        CalculationOptions(CalculationMode.entries, mode, CalculationMode::label) {
+        SettingSegments(
+            labels = CalculationMode.entries.map { it.label },
+            selected = mode.ordinal,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             focusManager.clearFocus()
-            mode = it
+            mode = CalculationMode.entries[it]
         }
         when (mode) {
             CalculationMode.Offset -> {
@@ -135,7 +134,7 @@ private fun CalculationInputs(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(outlineWidth, MaterialTheme.colorScheme.outlineVariant),
+        border = cardBorder(),
     ) {
         Column { content() }
     }
@@ -158,21 +157,6 @@ private fun DirectionRow(selected: DateDirection, onSelect: (DateDirection) -> U
                 RadioButton(selected = selected == option, onClick = null)
                 Text(stringResource(option.label), Modifier.padding(start = spacingSmall))
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> CalculationOptions(options: List<T>, selected: T, label: (T) -> Int, onSelect: (T) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, option ->
-            SegmentedButton(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                shape = SegmentedButtonDefaults.itemShape(index, count = options.size),
-                colors = selectionSegmentColors(),
-            ) { OptionLabel(label(option)) }
         }
     }
 }

@@ -1,12 +1,8 @@
 package io.hibihako.app.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.os.Build
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,11 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import io.hibihako.app.R
 import io.hibihako.app.data.Appearance
@@ -95,27 +88,11 @@ internal fun ThemeColorScreen(
 
 @Composable
 private fun RowScope.ColorSample(@StringRes label: Int, background: Color, foreground: Color) {
-    val context = LocalContext.current
-    val name = stringResource(label)
     val hex = formatHexColor(background.toArgb())
-    val description = stringResource(R.string.palette_color_value, name, hex)
-    val copyLabel = stringResource(R.string.copy_color_value)
-    fun copyColor(): Boolean {
-        val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
-        clipboard.setPrimaryClip(ClipData.newPlainText(name, hex))
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(context, R.string.color_value_copied, Toast.LENGTH_SHORT).show()
-        }
-        return true
-    }
-
+    val description = stringResource(R.string.palette_color_value, stringResource(label), hex)
     Box(
         modifier = Modifier.weight(1f).fillMaxHeight().background(background)
-            .semantics {
-                contentDescription = description
-                onLongClick(copyLabel, ::copyColor)
-            }
-            .pointerInput(hex, name) { detectTapGestures(onLongPress = { copyColor() }) }
+            .semantics { contentDescription = description }
             .padding(vertical = spacingSmall),
         contentAlignment = Alignment.Center,
     ) {

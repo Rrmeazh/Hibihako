@@ -1,6 +1,5 @@
 package io.hibihako.app.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,7 +98,7 @@ internal fun TagManagementScreen(
                     Surface(
                         modifier = Modifier.contentWidth(),
                         shape = MaterialTheme.shapes.large,
-                        border = BorderStroke(outlineWidth, colors.outlineVariant),
+                        border = cardBorder(),
                     ) {
                         Row(
                             modifier = Modifier.padding(

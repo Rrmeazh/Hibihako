@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -265,7 +264,7 @@ internal fun AnniversaryShareScreen(
             verticalArrangement = Arrangement.spacedBy(spacingMedium, Alignment.CenterVertically),
         ) {
             val shape = MaterialTheme.shapes.large
-            val border = BorderStroke(outlineWidth, colors.outlineVariant)
+            val border = cardBorder()
             AnniversaryCardPreview(
                 options = options,
                 loadingPhoto = loadingPhoto,

@@ -1,6 +1,5 @@
 package io.hibihako.app.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -165,7 +164,7 @@ private fun MonthPanel(
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(outlineWidth, colors.outlineVariant),
+        border = cardBorder(),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = calendarHorizontalPadding, vertical = spacingSmall),

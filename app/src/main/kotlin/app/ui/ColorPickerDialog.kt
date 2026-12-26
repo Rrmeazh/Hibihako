@@ -11,9 +11,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
@@ -132,6 +132,14 @@ internal fun ColorPickerDialog(
 }
 
 @Composable
+internal fun ColorSwatch(color: Color) {
+    Spacer(
+        Modifier.size(colorSwatchSize).background(color, CircleShape)
+            .border(outlineWidth, MaterialTheme.colorScheme.outline, CircleShape),
+    )
+}
+
+@Composable
 internal fun ColorPickerControls(picker: ColorPickerState) {
     val hsv = picker.hsv
     val invalid = picker.hex.isNotBlank() && picker.color == null
@@ -143,12 +151,7 @@ internal fun ColorPickerControls(picker: ColorPickerState) {
             modifier = Modifier.fillMaxWidth().showKeyboardOnTextTap(),
             textStyle = MaterialTheme.typography.bodyLarge,
             label = { Text(stringResource(R.string.theme_color_hex)) },
-            leadingIcon = {
-                Box(
-                    Modifier.size(colorSwatchSize).background(Color(shownColor), CircleShape)
-                        .border(outlineWidth, MaterialTheme.colorScheme.outline, CircleShape),
-                )
-            },
+            leadingIcon = { ColorSwatch(Color(shownColor)) },
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
                 autoCorrectEnabled = false,

@@ -90,6 +90,9 @@ private val ColorScheme.disabledButtonColor get() = onSurface.copy(alpha = 0.12f
 internal val ColorScheme.disabledContentColor get() = onSurface.copy(alpha = 0.38f)
 
 @Composable
+internal fun cardBorder() = BorderStroke(outlineWidth, MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
 internal fun primaryButtonBorder(enabled: Boolean = true): BorderStroke {
     val colors = MaterialTheme.colorScheme
     return BorderStroke(outlineWidth, if (enabled) colors.primary else colors.disabledButtonColor)
