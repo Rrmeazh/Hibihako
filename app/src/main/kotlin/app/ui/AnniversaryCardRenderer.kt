@@ -29,11 +29,10 @@ import kotlinx.coroutines.withContext
 internal data class CardOptions(
     val mode: CardMode,
     val typeface: Typeface?,
-    val title: String,
-    val direction: String?,
-    val unit: String?,
+    val title: HighlightedText,
+    val isToday: Boolean,
     val countdownShape: CountdownShape,
-    val countdown: String,
+    val countdown: HighlightedText,
     val date: String,
     val tag: String?,
     val brandName: String?,
@@ -46,7 +45,7 @@ internal data class CardOptions(
     val panelColor: Int,
     val panelTextColor: Int,
 ) {
-    val description get() = listOfNotNull(title, direction, countdown, unit, date, tag, brandName).joinToString(" ")
+    val description get() = listOfNotNull(title.text, countdown.text, date, tag, brandName).joinToString(" ")
 }
 
 internal suspend fun renderShareExport(context: Context, options: CardOptions, resolution: Int): Bitmap =
@@ -94,11 +93,14 @@ internal class CardRenderer(
     private val titleSize = scaled(card.mode.titleFraction)
     private val title = run {
         val titlePaint = card.textPaint(textColor, titleSize, medium = !compact)
-        val text = SpannableStringBuilder(card.title)
-        if (!compact && card.direction != null) {
-            text.append(' ')
-            text.append(card.direction, RelativeSizeSpan(standardDirectionScale), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val text = SpannableStringBuilder(card.title.text)
+        fun scaleLabel(start: Int, end: Int) {
+            if (start < end) {
+                text.setSpan(RelativeSizeSpan(standardDirectionScale), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
         }
+        scaleLabel(0, card.title.prefix.trimEnd().length)
+        scaleLabel(text.length - card.title.suffix.trimStart().length, text.length)
         StaticLayout.Builder.obtain(text, 0, text.length, titlePaint, contentWidth.roundToInt())
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setIncludePad(false)
@@ -189,9 +191,9 @@ internal class CardRenderer(
 }
 
 private class CountdownText(card: CardOptions, color: Int, size: Float, width: Float, height: Float) {
-    private val number = card.countdown
-    private val prefix = if (card.unit != null) "${card.direction} " else ""
-    private val suffix = card.unit?.let { " $it" }.orEmpty()
+    private val number = card.countdown.value
+    private val prefix = card.countdown.prefix
+    private val suffix = card.countdown.suffix
     private val digits = card.textPaint(color, size, medium = true)
     private val label = card.textPaint(color, size * countdownLabelScale)
     private val numberWidth: Float
@@ -199,8 +201,8 @@ private class CountdownText(card: CardOptions, color: Int, size: Float, width: F
     private val totalWidth: Float
 
     init {
-        if (card.direction == null && card.mode == CardMode.Standard) {
-            // Match the visible height of 今天 to the digits in the same line box.
+        if (card.isToday && card.mode == CardMode.Standard) {
+            // Match the visible height of the localized label to the digits in the same line box.
             val bounds = Rect()
             digits.getTextBounds("0", 0, 1, bounds)
             val digitHeight = bounds.height()

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import io.hibihako.app.data.HistoryEvent
+import io.hibihako.app.data.HistoryLanguage
 import io.hibihako.app.data.HistorySource
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -42,22 +43,25 @@ internal val HistorySource.label: Int
         HistorySource.Baidu -> R.string.history_source_baidu
         HistorySource.Wikimedia -> R.string.history_source_wikimedia
         HistorySource.XiaoXiao -> R.string.history_source_xiaoxiao
+        HistorySource.MuffinLabs -> R.string.history_source_muffin_labs
+        HistorySource.Byabbe -> R.string.history_source_byabbe
     }
 
 @Composable
 internal fun HistoryOnThisDayScreen(
     date: LocalDate,
+    language: HistoryLanguage,
     source: HistorySource?,
-    load: suspend (HistorySource, LocalDate) -> List<HistoryEvent>,
+    load: suspend (HistorySource, LocalDate, HistoryLanguage) -> List<HistoryEvent>,
     onBack: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     var retry by remember { mutableIntStateOf(0) }
-    var result by remember(source, date) { mutableStateOf<Result<List<HistoryEvent>>?>(null) }
-    LaunchedEffect(source, date, retry) {
+    var result by remember(source, date, language) { mutableStateOf<Result<List<HistoryEvent>>?>(null) }
+    LaunchedEffect(source, date, language, retry) {
         if (source != null) {
             result = try {
-                Result.success(load(source, date))
+                Result.success(load(source, date, language))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -93,21 +97,34 @@ internal fun HistoryOnThisDayScreen(
                     }) { Text(stringResource(R.string.history_retry)) }
                 }
             }
-            else -> HistoryList(date, source, current.getOrThrow(), content)
+            else -> {
+                val wikiPage = date.format(dateFormatter(R.string.history_wikimedia_page))
+                val wikiUrl = "https://${language.code}.wikipedia.org/wiki/${Uri.encode(wikiPage)}"
+                val sourceUrl = when (source) {
+                    HistorySource.Baidu -> "https://baike.baidu.com/calendar"
+                    HistorySource.Wikimedia -> wikiUrl
+                    HistorySource.XiaoXiao -> "https://xxapi.cn/doc/history"
+                    HistorySource.MuffinLabs -> "https://history.muffinlabs.com/"
+                    HistorySource.Byabbe -> "https://byabbe.se/on-this-day/"
+                }
+                HistoryList(date, source, sourceUrl, wikiUrl, current.getOrThrow(), content)
+            }
         }
     }
 }
 
 @Composable
-private fun HistoryList(date: LocalDate, source: HistorySource, events: List<HistoryEvent>, modifier: Modifier) {
+private fun HistoryList(
+    date: LocalDate,
+    source: HistorySource,
+    sourceUrl: String,
+    wikiUrl: String,
+    events: List<HistoryEvent>,
+    modifier: Modifier,
+) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    val sourceUrl = when (source) {
-        HistorySource.Baidu -> "https://baike.baidu.com/calendar"
-        HistorySource.Wikimedia -> "https://zh.wikipedia.org/wiki/${Uri.encode("${date.monthValue}月${date.dayOfMonth}日")}"
-        HistorySource.XiaoXiao -> "https://xxapi.cn/doc/history"
-    }
     val listState = rememberLazyListState()
     LazyColumn(
         state = listState,
@@ -121,11 +138,21 @@ private fun HistoryList(date: LocalDate, source: HistorySource, events: List<His
     ) {
         item {
             Column(Modifier.contentWidth()) {
-                Text(date.format(anniversaryDateFormatter), style = type.titleMedium)
+                Text(date.format(dateFormatter()), style = type.titleMedium)
                 TextButton(
                     onClick = { context.openLink(sourceUrl) },
                     contentPadding = PaddingValues(0.dp),
                 ) { Text(stringResource(R.string.history_source_attribution, stringResource(source.label))) }
+                if (source == HistorySource.MuffinLabs || source == HistorySource.Byabbe) {
+                    TextButton(
+                        onClick = { context.openLink(wikiUrl) },
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        val credit = if (source == HistorySource.MuffinLabs) R.string.history_muffin_labs_credit
+                        else R.string.history_wikipedia_credit
+                        Text(stringResource(credit))
+                    }
+                }
             }
         }
         if (events.isEmpty()) {

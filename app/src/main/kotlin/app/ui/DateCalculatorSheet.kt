@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -104,7 +105,7 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
                     )
                 }
                 if (result != null) {
-                    CalculationResult(result.format(anniversaryDateFormatter))
+                    CalculationResult(result.format(dateFormatter()))
                     Button(
                         onClick = {
                             focusManager.clearFocus()
@@ -123,7 +124,7 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
                     DateField(R.string.date_calculator_second_date, secondDate) { secondDate = it }
                 }
                 val days = abs(ChronoUnit.DAYS.between(firstDate, secondDate))
-                CalculationResult(stringResource(R.string.date_calculator_day_result, days))
+                CalculationResult(pluralStringResource(R.plurals.date_calculator_day_result, days.dayQuantity(), days))
             }
         }
     }

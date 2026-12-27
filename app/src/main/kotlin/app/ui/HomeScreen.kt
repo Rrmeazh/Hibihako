@@ -87,12 +87,11 @@ import io.hibihako.app.R
 import io.hibihako.app.data.AnniversaryStyle
 import io.hibihako.app.data.AppFonts
 import io.hibihako.app.data.Appearance
+import io.hibihako.app.data.HistoryLanguage
 import io.hibihako.app.data.HomeView
+import io.hibihako.app.data.TagEntity
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
-import kotlin.math.abs
 import kotlinx.coroutines.flow.flowOf
 
 internal data class AnniversaryCardData(
@@ -100,6 +99,7 @@ internal data class AnniversaryCardData(
     val name: String,
     val date: LocalDate,
     val tag: String?,
+    val tagId: Long? = null,
     val backgroundColor: Int? = null,
     val hasBackgroundPhoto: Boolean = false,
     val note: String = "",
@@ -108,10 +108,8 @@ internal data class AnniversaryCardData(
     fun daysFrom(today: LocalDate): Long = ChronoUnit.DAYS.between(today, date)
 }
 
-internal val anniversaryDateFormatter =
-    DateTimeFormatter.ofPattern("uuuu年M月d日 EEEE", Locale.SIMPLIFIED_CHINESE)
-
-private const val untaggedFilterId = 0L
+// null selects all events. Stored tags have positive IDs.
+internal const val untaggedFilterId = 0L
 
 private enum class CardPage { Style, Share }
 
@@ -147,17 +145,17 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     val editStatus by viewModel.editStatus.collectAsStateWithLifecycle()
     val defaultStyle by viewModel.defaultStyle.collectAsStateWithLifecycle()
     val exportResolution by viewModel.exportResolution.collectAsStateWithLifecycle()
-    val historySource by viewModel.historySource.collectAsStateWithLifecycle()
+    val selectedSources by viewModel.historySources.collectAsStateWithLifecycle()
+    val localeTag = stringResource(R.string.resource_locale)
+    val historyLanguage = remember(localeTag) { HistoryLanguage.fromLocale(localeTag) }
+    val historySource = selectedSources?.get(historyLanguage)
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val homeView by viewModel.homeView.collectAsStateWithLifecycle()
     val eventOrder by viewModel.eventOrder.collectAsStateWithLifecycle()
     val listState = rememberLazyGridState()
     val searchListState = rememberLazyGridState()
     val tagNames = remember(tags) { tags.map { it.name } }
-    val untagged = stringResource(R.string.untagged)
     var selectedTagId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val selectedTag = if (selectedTagId == untaggedFilterId) untagged
-    else tags.firstOrNull { it.id == selectedTagId }?.name
     var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var cardPage by rememberSaveable { mutableStateOf<CardPage?>(null) }
@@ -281,8 +279,9 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                 viewModel.setEventOrder(it)
             },
             onResolutionChange = viewModel::setExportResolution,
+            historySources = historyLanguage.sources,
             historySource = historySource,
-            onHistorySourceChange = viewModel::setHistorySource,
+            onHistorySourceChange = { viewModel.setHistorySource(historyLanguage, it) },
             onOpen = { settingsPage = it },
             onBack = { settingsPage = null },
             navigationEnabled = backupStatus != BackupStatus.Restoring,
@@ -314,6 +313,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     } else if (toolPage == ToolPage.History) {
         HistoryOnThisDayScreen(
             date = today,
+            language = historyLanguage,
             source = historySource,
             load = viewModel::historyOn,
             onBack = { toolPage = null },
@@ -322,8 +322,8 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
         HomeScreen(
             homeTitle = appearance.homeTitle ?: stringResource(R.string.home_title),
             records = records.orEmpty(),
-            tags = tagNames,
-            selectedTag = selectedTag,
+            tags = tags,
+            selectedTagId = selectedTagId?.takeIf { id -> id == untaggedFilterId || tags.any { it.id == id } },
             today = today,
             listState = if (showingSearch) searchListState else listState,
             homeView = homeView,
@@ -341,9 +341,8 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                 searchQuery = it
                 searchListState.requestScrollToItem(0)
             },
-            onSelectTag = { name ->
-                selectedTagId = if (name == untagged) untaggedFilterId
-                else tags.firstOrNull { it.name == name }?.id
+            onSelectTag = { id ->
+                selectedTagId = id
                 if (showingSearch) searchListState.requestScrollToItem(0) else listState.requestScrollToItem(0)
             },
             onOpen = { detailId = it },
@@ -433,8 +432,8 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
 internal fun HomeScreen(
     homeTitle: String,
     records: List<AnniversaryCardData>,
-    tags: List<String>,
-    selectedTag: String?,
+    tags: List<TagEntity>,
+    selectedTagId: Long?,
     today: LocalDate,
     listState: LazyGridState,
     homeView: HomeView,
@@ -444,7 +443,7 @@ internal fun HomeScreen(
     showingSearch: Boolean,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    onSelectTag: (String?) -> Unit,
+    onSelectTag: (Long?) -> Unit,
     onOpen: (Long) -> Unit,
     onOpenToolPage: (ToolPage) -> Unit,
     onSearch: () -> Unit,
@@ -454,11 +453,10 @@ internal fun HomeScreen(
     val colors = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val untagged = stringResource(R.string.untagged)
     val keyword = if (showingSearch) searchQuery.trim() else ""
-    val tagCounts = remember(records) { records.groupingBy { it.tag }.eachCount() }
-    val filteredRecords = remember(records, selectedTag, untagged, keyword) {
-        filterAnniversaryCards(records, selectedTag, untagged, keyword)
+    val tagCounts = remember(records) { records.groupingBy { it.tagId }.eachCount() }
+    val filteredRecords = remember(records, selectedTagId, keyword) {
+        filterAnniversaryCards(records, selectedTagId, keyword)
     }
     val openRecord: (Long) -> Unit = { id ->
         focusManager.clearFocus()
@@ -487,7 +485,7 @@ internal fun HomeScreen(
                     },
                     actions = {
                         TagSelector(
-                            tags, tagCounts, records.size, selectedTag, onSelectTag,
+                            tags, tagCounts, records.size, selectedTagId, onSelectTag,
                             modifier = Modifier.widthIn(max = tagMaxWidth),
                         )
                         IconButton(onClick = {
@@ -581,11 +579,11 @@ internal fun HomeScreen(
 
 internal fun filterAnniversaryCards(
     records: List<AnniversaryCardData>,
-    selectedTag: String?,
-    untagged: String,
+    selectedTagId: Long?,
     keyword: String,
 ): List<AnniversaryCardData> = records.filter { record ->
-    (selectedTag == null || (record.tag ?: untagged) == selectedTag) && record.name.contains(keyword, ignoreCase = true)
+    (selectedTagId == null || (record.tagId ?: untaggedFilterId) == selectedTagId) &&
+        record.name.contains(keyword, ignoreCase = true)
 }
 
 @Composable
@@ -667,23 +665,23 @@ private fun AnniversaryCards(
 
 @Composable
 private fun TagSelector(
-    tags: List<String>,
-    tagCounts: Map<String?, Int>,
+    tags: List<TagEntity>,
+    tagCounts: Map<Long?, Int>,
     total: Int,
-    selectedTag: String?,
-    onSelectTag: (String?) -> Unit,
+    selectedTagId: Long?,
+    onSelectTag: (Long?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val all = stringResource(R.string.all_tags)
-    val untagged = stringResource(R.string.untagged)
+    val selected = tags.firstOrNull { it.id == selectedTagId }
     Box(modifier) {
         TextButton(
             onClick = { expanded = true },
             contentPadding = PaddingValues(horizontal = spacingMedium, vertical = spacingExtraSmall),
         ) {
             Text(
-                text = selectedTag ?: all,
+                text = if (selectedTagId == null) all else tagLabel(selected?.name),
                 modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 1,
@@ -692,24 +690,22 @@ private fun TagSelector(
             Icon(Icons.Default.ArrowDropDown, stringResource(R.string.filter_tags))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            val options = listOf(null, untagged) + tags
-            options.forEach { tag ->
-                val count = when (tag) {
-                    null -> total
-                    untagged -> tagCounts[null] ?: 0
-                    else -> tagCounts[tag] ?: 0
-                }
+            @Composable
+            fun TagOption(id: Long?, label: String, count: Int) {
                 DropdownMenuItem(
-                    text = { Text(tag ?: all, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     trailingIcon = {
                         Text(count.toString(), Modifier.widthIn(min = tagCountMinWidth), textAlign = TextAlign.End)
                     },
                     onClick = {
-                        onSelectTag(tag)
+                        onSelectTag(id)
                         expanded = false
                     },
                 )
             }
+            TagOption(null, all, total)
+            TagOption(untaggedFilterId, tagLabel(null), tagCounts[null] ?: 0)
+            tags.forEach { TagOption(it.id, tagLabel(it.name), tagCounts[it.id] ?: 0) }
         }
     }
 }
@@ -744,9 +740,10 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                 val arrow = countdownArrow(distance, LocalFutureArrow.current)
                 CountdownSurface(ListCountdownShape(arrow)) {
                     val padding = Modifier.badgePadding(spacingMedium, nameStyle.lineHeight)
+                    val countdown = countdownText(distance)
                     if (distance == 0L) {
                         Text(
-                            stringResource(R.string.date_today),
+                            countdown.value,
                             modifier = padding,
                             style = type.titleMedium,
                             lineHeight = nameStyle.lineHeight,
@@ -756,25 +753,19 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                             modifier = padding,
                             horizontalArrangement = Arrangement.spacedBy(spacingExtraSmall),
                         ) {
+                            if (countdown.prefix.isNotBlank()) {
+                                Text(countdown.prefix.trimEnd(), Modifier.alignByBaseline(), style = labelStyle, maxLines = 1)
+                            }
                             Text(
-                                stringResource(if (distance > 0) R.string.date_future else R.string.date_past),
-                                modifier = Modifier.alignByBaseline(),
-                                style = labelStyle,
-                                maxLines = 1,
-                            )
-                            Text(
-                                abs(distance).toString(),
+                                countdown.value,
                                 modifier = Modifier.alignByBaseline(),
                                 style = nameStyle,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                             )
-                            Text(
-                                stringResource(R.string.day_unit),
-                                modifier = Modifier.alignByBaseline(),
-                                style = labelStyle,
-                                maxLines = 1,
-                            )
+                            if (countdown.suffix.isNotBlank()) {
+                                Text(countdown.suffix.trimStart(), Modifier.alignByBaseline(), style = labelStyle, maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -784,7 +775,7 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    record.date.format(anniversaryDateFormatter),
+                    record.date.format(dateFormatter()),
                     modifier = Modifier.weight(1f),
                     style = dateStyle,
                     color = colors.onSurfaceVariant,
@@ -819,7 +810,7 @@ private fun CountdownSurface(
 private fun AnniversaryTag(tag: String?, style: TextStyle) {
     val colors = anniversaryTagColors(tag)
     Text(
-        tag ?: stringResource(R.string.untagged),
+        tagLabel(tag),
         modifier = Modifier.widthIn(max = listCardMinWidth * tagWidthFraction)
             .background(colors.fill, CircleShape)
             .badgePadding(spacingSmall, style.lineHeight),

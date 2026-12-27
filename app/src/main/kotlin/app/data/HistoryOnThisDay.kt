@@ -8,6 +8,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,9 +21,29 @@ import org.json.JSONObject
 internal enum class HistorySource(val storageKey: String) {
     Baidu("baidu"),
     Wikimedia("wikimedia"),
-    XiaoXiao("xiaoxiao");
+    XiaoXiao("xiaoxiao"),
+    MuffinLabs("muffinlabs"),
+    Byabbe("byabbe"),
+}
 
-    val cacheName get() = "history-${storageKey}.json"
+internal enum class HistoryLanguage(val code: String, val sources: List<HistorySource>) {
+    Chinese("zh", listOf(HistorySource.Baidu, HistorySource.Wikimedia, HistorySource.XiaoXiao)),
+    English("en", listOf(HistorySource.Wikimedia, HistorySource.MuffinLabs, HistorySource.Byabbe));
+
+    companion object {
+        fun fromLocale(tag: String): HistoryLanguage {
+            val language = Locale.forLanguageTag(tag).language
+            return entries.firstOrNull { it.code == language } ?: Chinese
+        }
+    }
+
+    fun selectedSource(key: String?) = sources.firstOrNull { it.storageKey == key } ?: sources.first()
+
+    // Preserve the original Chinese cache files, including the shared Wikimedia provider.
+    fun cacheName(source: HistorySource): String {
+        val suffix = if (this == Chinese) "" else "-$code"
+        return "history-${source.storageKey}$suffix.json"
+    }
 }
 
 internal data class HistoryEvent(val year: Int?, val text: String)
@@ -33,19 +55,25 @@ internal class HistoryOnThisDay(context: Context) {
         val cacheLock = Mutex()
     }
 
-    suspend fun load(source: HistorySource, date: LocalDate): List<HistoryEvent> = withContext(Dispatchers.IO) {
+    suspend fun load(
+        source: HistorySource,
+        date: LocalDate,
+        language: HistoryLanguage,
+    ): List<HistoryEvent> = withContext(Dispatchers.IO) {
         cacheLock.withLock {
-            val cache = AtomicFile(File(directory, source.cacheName))
-            AppCache.withCacheFiles { readCache(cache, date) } ?: requestEvents(source, date).also { events ->
-                AppCache.withCacheFiles { writeCache(cache, date, events) }
-            }
+            val cache = AtomicFile(File(directory, language.cacheName(source)))
+            AppCache.withCacheFiles { readCache(cache, date, language.code) }
+                ?: requestEvents(source, date, language).also { events ->
+                    AppCache.withCacheFiles { writeCache(cache, date, language.code, events) }
+                }
         }
     }
 }
 
-private fun readCache(file: AtomicFile, date: LocalDate): List<HistoryEvent>? = try {
+private fun readCache(file: AtomicFile, date: LocalDate, language: String): List<HistoryEvent>? = try {
     val cached = JSONObject(file.readFully().decodeToString())
-    if (cached.getString("date") == date.toString()) {
+    val cachedLanguage = cached.optString("language", HistoryLanguage.Chinese.code)
+    if (cached.getString("date") == date.toString() && cachedLanguage == language) {
         cached.getJSONArray("events").objects { event ->
             HistoryEvent(event.optString("year").toIntOrNull(), event.getString("text"))
         }
@@ -56,12 +84,13 @@ private fun readCache(file: AtomicFile, date: LocalDate): List<HistoryEvent>? = 
     null
 }
 
-private fun writeCache(file: AtomicFile, date: LocalDate, events: List<HistoryEvent>) {
+private fun writeCache(file: AtomicFile, date: LocalDate, language: String, events: List<HistoryEvent>) {
     val entries = JSONArray()
     events.forEach { event ->
         entries.put(JSONObject().put("year", event.year).put("text", event.text))
     }
-    val data = JSONObject().put("date", date.toString()).put("events", entries).toString().encodeToByteArray()
+    val data = JSONObject().put("date", date.toString()).put("language", language)
+        .put("events", entries).toString().encodeToByteArray()
     val stream = file.startWrite()
     try {
         stream.write(data)
@@ -72,15 +101,21 @@ private fun writeCache(file: AtomicFile, date: LocalDate, events: List<HistoryEv
     }
 }
 
-private fun requestEvents(source: HistorySource, date: LocalDate): List<HistoryEvent> {
+internal fun HistoryLanguage.endpoint(source: HistorySource, date: LocalDate): String {
+    require(source in sources)
     val month = date.monthValue.toString().padStart(2, '0')
     val day = date.dayOfMonth.toString().padStart(2, '0')
-    val endpoint = when (source) {
+    return when (source) {
         HistorySource.Baidu -> "https://baike.baidu.com/cms/home/eventsOnHistory/$month.json"
-        HistorySource.Wikimedia -> "https://zh.wikipedia.org/api/rest_v1/feed/onthisday/events/$month/$day"
+        HistorySource.Wikimedia -> "https://$code.wikipedia.org/api/rest_v1/feed/onthisday/events/$month/$day"
         HistorySource.XiaoXiao -> "https://v2.xxapi.cn/api/history"
+        HistorySource.MuffinLabs -> "https://history.muffinlabs.com/date/${date.monthValue}/${date.dayOfMonth}"
+        HistorySource.Byabbe -> "https://byabbe.se/on-this-day/${date.monthValue}/${date.dayOfMonth}/events.json"
     }
-    val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+}
+
+private fun requestEvents(source: HistorySource, date: LocalDate, language: HistoryLanguage): List<HistoryEvent> {
+    val connection = (URL(language.endpoint(source, date)).openConnection() as HttpURLConnection).apply {
         connectTimeout = 8_000
         readTimeout = 8_000
         setRequestProperty("Accept", "application/json")
@@ -98,6 +133,14 @@ private fun requestEvents(source: HistorySource, date: LocalDate): List<HistoryE
 }
 
 private val xiaoXiaoDate = Regex("""(前|公元前)?(-?\d+)年\s*(\d{1,2})月\s*(\d{1,2})日[\s:：]*(.+)""")
+private val englishDate = DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH)
+private val englishYear = Regex("""(?:AD\s+)?(-?\d+)(?:\s+(BC|BCE|AD|CE))?""", RegexOption.IGNORE_CASE)
+
+private fun parseEnglishYear(value: String): Int? {
+    val (year, era) = englishYear.matchEntire(value.trim())?.destructured ?: return null
+    val number = year.toIntOrNull() ?: return null
+    return if (era.startsWith("BC", ignoreCase = true) && number > 0) -number else number
+}
 
 internal fun parseHistoryEvents(source: HistorySource, date: LocalDate, body: JSONObject): List<HistoryEvent> {
     val entries = when (source) {
@@ -113,6 +156,17 @@ internal fun parseHistoryEvents(source: HistorySource, date: LocalDate, body: JS
         }
         HistorySource.Wikimedia -> body.getJSONArray("events").objects { event ->
             HistoryEvent(event.optString("year").toIntOrNull(), event.getString("text").trim())
+        }
+        HistorySource.MuffinLabs, HistorySource.Byabbe -> {
+            if (body.getString("date") != date.format(englishDate)) {
+                throw IOException("${source.storageKey} history response is for a different day")
+            }
+            val muffinLabs = source == HistorySource.MuffinLabs
+            val rows = if (muffinLabs) body.getJSONObject("data").getJSONArray("Events") else body.getJSONArray("events")
+            val textKey = if (muffinLabs) "text" else "description"
+            rows.objects { event ->
+                HistoryEvent(parseEnglishYear(event.optString("year")), event.getString(textKey).trim())
+            }
         }
         HistorySource.XiaoXiao -> {
             if (body.getInt("code") != 200) throw IOException("XiaoXiao history request failed")

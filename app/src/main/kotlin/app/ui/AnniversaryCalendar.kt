@@ -60,8 +60,6 @@ import java.io.Serializable
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.TextStyle.NARROW
-import java.util.Locale
 
 internal data class CalendarSelection(val month: YearMonth, val day: Int? = null) : Serializable
 
@@ -182,7 +180,7 @@ private fun MonthPanel(
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.calendar_previous))
                 }
                 Text(
-                    stringResource(R.string.calendar_month, month.year, month.monthValue),
+                    month.format(dateFormatter(R.string.calendar_month)),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
@@ -192,9 +190,10 @@ private fun MonthPanel(
                 }
             }
             Row(Modifier.fillMaxWidth()) {
+                val weekdayFormat = dateFormatter(R.string.calendar_weekday)
                 DayOfWeek.values().forEach { weekday ->
                     Text(
-                        weekday.getDisplayName(NARROW, Locale.SIMPLIFIED_CHINESE),
+                        weekdayFormat.format(weekday),
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.titleMedium,
@@ -237,6 +236,7 @@ private fun CalendarDays(
     onSelect: (CalendarSelection) -> Unit,
 ) {
     val style = MaterialTheme.typography.bodyLarge
+    val monthDay = dateFormatter(R.string.calendar_month_day)
     val measurer = rememberTextMeasurer()
     // Measure once for all cells so one- and two-digit dates always use the same size.
     val widest = remember(measurer, style) {
@@ -264,7 +264,8 @@ private fun CalendarDays(
                             CalendarDay(
                                 day = day,
                                 description = stringResource(
-                                    R.string.calendar_day_events, month.monthValue, day, byDay[day].orEmpty().size,
+                                    R.string.calendar_day_events, month.atDay(day).format(monthDay),
+                                    anniversaryCount(byDay[day].orEmpty().size),
                                 ),
                                 isToday = month.atDay(day) == today,
                                 isSelected = selectedDay == day,

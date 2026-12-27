@@ -50,7 +50,7 @@ internal fun TagManagementScreen(
     onBack: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val tagCounts = remember(records) { records.groupingBy { it.tag }.eachCount() }
+    val tagCounts = remember(records) { records.groupingBy { it.tagId }.eachCount() }
     var showEditor by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
@@ -114,9 +114,9 @@ internal fun TagManagementScreen(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
                             ) {
-                                Text(tag.name, style = MaterialTheme.typography.titleMedium)
+                                Text(tagLabel(tag.name), style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    stringResource(R.string.tag_anniversary_count, tagCounts[tag.name] ?: 0),
+                                    anniversaryCount(tagCounts[tag.id] ?: 0),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant,
                                 )
@@ -151,12 +151,9 @@ internal fun TagManagementScreen(
 
     if (showEditor) {
         val normalized = name.trim()
-        val reserved = normalized == stringResource(R.string.all_tags) ||
-            normalized == stringResource(R.string.untagged)
-        val error = when {
-            reserved -> R.string.tag_name_reserved
-            status == TagEditStatus.Duplicate -> R.string.tag_name_duplicate
-            status == TagEditStatus.Failed -> R.string.tag_change_failed
+        val error = when (status) {
+            TagEditStatus.Duplicate -> R.string.tag_name_duplicate
+            TagEditStatus.Failed -> R.string.tag_change_failed
             else -> null
         }
         val closeEditor = {
@@ -184,7 +181,7 @@ internal fun TagManagementScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = editable && normalized.isNotEmpty() && !reserved && status != TagEditStatus.Duplicate,
+                    enabled = editable && normalized.isNotEmpty() && status != TagEditStatus.Duplicate,
                     onClick = { onSave(editingId, normalized) },
                 ) { Text(stringResource(R.string.save)) }
             },
@@ -204,7 +201,7 @@ internal fun TagManagementScreen(
             title = { Text(stringResource(R.string.delete_tag)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacingSmall)) {
-                    Text(stringResource(R.string.confirm_delete_tag, tag.name))
+                    Text(stringResource(R.string.confirm_delete_tag, tagLabel(tag.name), tagLabel(null)))
                     if (status == TagEditStatus.Failed) {
                         Text(stringResource(R.string.tag_change_failed), color = colors.error)
                     }

@@ -112,6 +112,7 @@ internal fun SettingsScreen(
     eventOrder: EventOrder,
     onEventOrderChange: (EventOrder) -> Unit,
     onResolutionChange: (Int) -> Unit,
+    historySources: List<HistorySource>,
     historySource: HistorySource?,
     onHistorySourceChange: (HistorySource) -> Unit,
     onOpen: (SettingsPage) -> Unit,
@@ -197,7 +198,7 @@ internal fun SettingsScreen(
     if (choosingHistorySource && historySource != null) {
         SettingsChoices(
             title = R.string.history_source_setting,
-            options = HistorySource.entries,
+            options = historySources,
             selected = historySource,
             label = { stringResource(it.label) },
             onSelect = {

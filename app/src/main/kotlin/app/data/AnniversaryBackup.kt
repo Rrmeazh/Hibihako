@@ -6,7 +6,6 @@ import android.util.JsonReader
 import android.util.JsonToken
 import android.util.JsonWriter
 import android.util.MalformedJsonException
-import io.hibihako.app.R
 import java.io.EOFException
 import java.io.File
 import java.io.IOException
@@ -171,26 +170,8 @@ internal class AnniversaryBackup(
         }
         val restoredTags = tags ?: throw InvalidBackupException()
         val restoredAnniversaries = anniversaries ?: throw InvalidBackupException()
-        validateLinks(restoredTags, restoredAnniversaries)
+        validateBackupLinks(restoredTags, restoredAnniversaries)
         return PreparedBackup(directory, restoredTags, restoredAnniversaries)
-    }
-
-    private fun validateLinks(tags: List<TagEntity>, anniversaries: List<PendingAnniversary>) {
-        val tagIds = HashSet<Long>()
-        val tagNames = HashSet<String>()
-        val reserved = setOf(context.getString(R.string.all_tags), context.getString(R.string.untagged))
-        tags.forEach { tag ->
-            // SQLite NOCASE folds ASCII letters only.
-            val name = tag.name.map { if (it in 'A'..'Z') it.lowercaseChar() else it }.joinToString("")
-            if (!tagIds.add(tag.id) || !tagNames.add(name) || tag.name in reserved) throw InvalidBackupException()
-        }
-        val ids = HashSet<Long>()
-        anniversaries.forEach { item ->
-            val tagId = item.record.tagId
-            if (!ids.add(item.record.id) || (tagId != null && tagId !in tagIds)) {
-                throw InvalidBackupException()
-            }
-        }
     }
 
     private suspend fun readTag(reader: JsonReader): TagEntity {
@@ -273,6 +254,23 @@ internal class AnniversaryBackup(
             throw InvalidBackupException(error)
         }
         return photo
+    }
+}
+
+internal fun validateBackupLinks(tags: List<TagEntity>, anniversaries: List<PendingAnniversary>) {
+    val tagIds = HashSet<Long>()
+    val tagNames = HashSet<String>()
+    tags.forEach { tag ->
+        // SQLite NOCASE folds ASCII letters only.
+        val name = tag.name.map { if (it in 'A'..'Z') it.lowercaseChar() else it }.joinToString("")
+        if (!tagIds.add(tag.id) || !tagNames.add(name)) throw InvalidBackupException()
+    }
+    val ids = HashSet<Long>()
+    anniversaries.forEach { item ->
+        val tagId = item.record.tagId
+        if (!ids.add(item.record.id) || (tagId != null && tagId !in tagIds)) {
+            throw InvalidBackupException()
+        }
     }
 }
 

@@ -25,6 +25,7 @@ import io.hibihako.app.data.BackgroundPhotoStore
 import io.hibihako.app.data.DuplicateTagNameException
 import io.hibihako.app.data.EventOrder
 import io.hibihako.app.data.FontSelection
+import io.hibihako.app.data.HistoryLanguage
 import io.hibihako.app.data.HistoryOnThisDay
 import io.hibihako.app.data.HistorySource
 import io.hibihako.app.data.HomeView
@@ -92,7 +93,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         .map { stored ->
             stored.map { row ->
                 AnniversaryCardData(
-                    row.id, row.name, LocalDate.ofEpochDay(row.epochDay), row.tag,
+                    row.id, row.name, LocalDate.ofEpochDay(row.epochDay), row.tag, row.tagId,
                     row.backgroundColor, row.hasBackgroundPhoto, row.note, row.style,
                 )
             }
@@ -144,7 +145,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), defaultExportResolution)
     val appearance = preferences.appearance
         .stateIn(viewModelScope, SharingStarted.Eagerly, Appearance())
-    val historySource = preferences.historySource.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val historySources = preferences.historySources.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val homeView = preferences.homeView.stateIn(viewModelScope, SharingStarted.Eagerly, HomeView.Grid)
 
     val installedVersion by lazy {
@@ -298,7 +299,8 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
 
     fun setExportResolution(value: Int) = savePreference { preferences.setExportResolution(value) }
 
-    fun setHistorySource(source: HistorySource) = savePreference { preferences.setHistorySource(source) }
+    fun setHistorySource(language: HistoryLanguage, source: HistorySource) =
+        savePreference { preferences.setHistorySource(language, source) }
 
     fun setHomeView(view: HomeView) = savePreference { preferences.setHomeView(view) }
 
@@ -308,7 +310,8 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
 
     fun setHomeTitle(title: String) = savePreference { preferences.setHomeTitle(title) }
 
-    suspend fun historyOn(source: HistorySource, date: LocalDate) = history.load(source, date)
+    suspend fun historyOn(source: HistorySource, date: LocalDate, language: HistoryLanguage) =
+        history.load(source, date, language)
 
     fun setThemeMode(mode: ThemeMode) = savePreference { preferences.setThemeMode(mode) }
 

@@ -6,17 +6,19 @@
     <string name="home_title_hint">留空恢复为「%1$s」。</string>
     <string name="all_tags">全部</string>
     <string name="untagged">无标签</string>
+    <string name="custom_tag_name">%1$s（自定义）</string>
     <string name="tag_management">标签管理</string>
     <string name="add_tag">新增标签</string>
     <string name="rename_tag">重命名标签</string>
     <string name="delete_tag">删除标签</string>
     <string name="tag_name">标签名称</string>
     <string name="no_custom_tags">暂无自定义标签</string>
-    <string name="tag_anniversary_count">%1$d 个纪念日</string>
-    <string name="tag_name_reserved">「全部」和「无标签」是内置标签</string>
+    <plurals name="anniversary_count">
+        <item quantity="other">%1$d 个纪念日</item>
+    </plurals>
     <string name="tag_name_duplicate">这个标签名称已存在</string>
     <string name="tag_change_failed">标签操作失败，请重试</string>
-    <string name="confirm_delete_tag">删除「%1$s」后，相关纪念日会归入「无标签」。</string>
+    <string name="confirm_delete_tag">删除「%1$s」后，相关纪念日会归入「%2$s」。</string>
     <string name="filter_tags">切换标签</string>
     <string name="settings">设置</string>
     <string name="switch_view">切换视图</string>
@@ -25,15 +27,28 @@
     <string name="view_calendar">日历视图</string>
     <string name="calendar_previous">上个月</string>
     <string name="calendar_next">下个月</string>
-    <string name="calendar_month">%1$d\u00A0年 %2$d\u00A0月</string>
+    <!-- 日期使用 java.time 格式。语言标签与本文件的译文一致，确保回退时星期和月份也一致。 -->
+    <string name="resource_locale">zh-CN</string>
+    <string name="date_pattern">uuuu年M月d日 EEEE</string>
+    <string name="date_pattern_square">uuuu.M.d E</string>
+    <string name="date_pattern_detail">@string/date_pattern</string>
+    <string name="calendar_month">u\u00A0年 M\u00A0月</string>
+    <string name="calendar_weekday">EEEEE</string>
+    <string name="calendar_month_day">M 月 d 日</string>
     <string name="calendar_no_events">这个月暂无纪念日</string>
-    <string name="calendar_day_events">%1$d 月 %2$d 日，%3$d 个纪念日</string>
+    <string name="calendar_day_events">%1$s，%2$s</string>
     <string name="history_on_this_day">历史上的今天</string>
     <string name="history_source_setting">历史上的今天 API</string>
     <string name="history_source_baidu">百度百科</string>
     <string name="history_source_wikimedia">Wikimedia REST API</string>
+    <!-- 对应语言维基百科的日期词条名，使用 java.time 格式。英文用 MMMM_d。 -->
+    <string name="history_wikimedia_page">M月d日</string>
     <string name="history_source_xiaoxiao">小小 API</string>
+    <string name="history_source_muffin_labs" translatable="false">Muffin Labs</string>
+    <string name="history_source_byabbe" translatable="false">Byabbe</string>
     <string name="history_source_attribution">来源：%1$s</string>
+    <string name="history_muffin_labs_credit">维基百科（CC BY-SA 3.0）</string>
+    <string name="history_wikipedia_credit">维基百科</string>
     <string name="history_year">%1$d 年</string>
     <string name="history_bce_year">公元前 %1$d 年</string>
     <string name="history_load_failed">无法从 %1$s 加载历史事件</string>
@@ -51,7 +66,9 @@
     <string name="date_calculator_days">天数</string>
     <string name="date_calculator_enter_days">点击输入</string>
     <string name="date_calculator_add">在此日期新增纪念日</string>
-    <string name="date_calculator_day_result">相差 %1$d 天</string>
+    <plurals name="date_calculator_day_result">
+        <item quantity="other">相差 %1$d 天</item>
+    </plurals>
     <string name="date_calculator_invalid_days">请输入非负整数</string>
     <string name="date_calculator_out_of_range">推算日期超出可计算范围</string>
     <string name="settings_expanded">已展开</string>
@@ -127,7 +144,10 @@
     <string name="create_backup">创建备份</string>
     <string name="restore_backup">恢复备份</string>
     <string name="restore">恢复</string>
-    <string name="confirm_restore_backup">备份包含 %1$d 个纪念日和 %2$d 个自定义标签。恢复后会替换当前的纪念日、标签及背景。</string>
+    <plurals name="custom_tag_count">
+        <item quantity="other">%1$d 个自定义标签</item>
+    </plurals>
+    <string name="confirm_restore_backup">备份包含 %1$s和 %2$s。恢复后会替换当前的纪念日、标签及背景。</string>
     <string name="backup_exporting">正在创建备份…</string>
     <string name="backup_reading">正在校验备份…</string>
     <string name="backup_restoring">正在恢复备份…</string>
@@ -154,17 +174,27 @@
     <string name="date_wheel_month">月</string>
     <string name="date_wheel_day">日</string>
     <string name="date_wheel_value">%1$d%2$s</string>
+    <string name="date_field_description">%1$s %2$s</string>
     <string name="anniversary_tag">标签</string>
-    <string name="reserved_tag">「全部」是内置筛选项</string>
     <string name="save">保存</string>
     <string name="confirm">确定</string>
     <string name="cancel">取消</string>
     <string name="save_failed">保存失败，请重试</string>
     <string name="no_anniversaries">暂无纪念日</string>
     <string name="date_today">今天</string>
-    <string name="date_future">还有</string>
-    <string name="date_past">已经</string>
-    <string name="day_unit">天</string>
+    <!-- 以下四组按天数选用复数形式。保留一个 %1$s，位置可调整。前两组填入天数，后两组填入事件名。 -->
+    <plurals name="countdown_future">
+        <item quantity="other">还有 %1$s 天</item>
+    </plurals>
+    <plurals name="countdown_past">
+        <item quantity="other">已经 %1$s 天</item>
+    </plurals>
+    <plurals name="detail_title_future">
+        <item quantity="other">%1$s 还有</item>
+    </plurals>
+    <plurals name="detail_title_past">
+        <item quantity="other">%1$s 已经</item>
+    </plurals>
     <string name="change_background">修改背景</string>
     <string name="change_style">修改外观</string>
     <string name="countdown_shape">数字图标</string>

@@ -63,6 +63,7 @@ internal data class StoredAnniversary(
     val name: String,
     val epochDay: Long,
     val tag: String?,
+    val tagId: Long?,
     val backgroundColor: Int?,
     val hasBackgroundPhoto: Boolean,
     val note: String,
@@ -95,7 +96,7 @@ internal interface AnniversaryDao {
 
     @Query(
         """
-        SELECT anniversaries.id, anniversaries.name, anniversaries.epochDay, tags.name AS tag,
+        SELECT anniversaries.id, anniversaries.name, anniversaries.epochDay, anniversaries.tagId, tags.name AS tag,
             anniversaries.backgroundColor, (anniversaries.backgroundPhoto IS NOT NULL) AS hasBackgroundPhoto,
             anniversaries.note, anniversaries.roundedCountdown, anniversaries.showTag, anniversaries.showBrand
         FROM anniversaries LEFT JOIN tags ON tags.id = anniversaries.tagId

@@ -19,11 +19,6 @@ import androidx.compose.ui.semantics.semantics
 import io.hibihako.app.R
 import io.hibihako.app.data.AnniversaryStyle
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlin.math.abs
-
-private val squareDateFormatter = DateTimeFormatter.ofPattern("uuuu.M.d E", Locale.SIMPLIFIED_CHINESE)
 
 internal data class TagColors(val fill: Color, val text: Color)
 
@@ -48,19 +43,16 @@ internal fun anniversaryCardOptions(
     val compact = mode == CardMode.Compact
     val colors = MaterialTheme.colorScheme
     val distance = record.daysFrom(today)
-    val direction = if (distance == 0L) null else {
-        stringResource(if (distance > 0) R.string.date_future else R.string.date_past)
-    }
+    val datePattern = if (compact) R.string.date_pattern_square else R.string.date_pattern_detail
     return CardOptions(
         mode = mode,
         typeface = LocalAppTypeface.current,
-        title = record.name,
-        direction = direction,
-        unit = if (compact && direction != null) stringResource(R.string.day_unit) else null,
+        title = cardTitle(record.name, distance, compact),
+        isToday = distance == 0L,
         countdownShape = CountdownShape(countdownArrow(distance, LocalFutureArrow.current), style.roundedCountdown),
-        countdown = if (distance == 0L) stringResource(R.string.date_today) else abs(distance).toString(),
-        date = record.date.format(if (compact) squareDateFormatter else anniversaryDateFormatter),
-        tag = if (compact || style.showTag) record.tag ?: stringResource(R.string.untagged) else null,
+        countdown = countdownText(distance, compact),
+        date = record.date.format(dateFormatter(datePattern)),
+        tag = if (compact || style.showTag) tagLabel(record.tag) else null,
         customIcon = LocalAppIcon.current,
         brandName = if (!compact && style.showBrand) {
             rememberShortcutState().name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.app_name)

@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
@@ -95,11 +96,12 @@ internal fun BackupSettings(
             onDismissRequest = onCancelRestore,
             title = { Text(stringResource(R.string.restore_backup)) },
             text = {
+                val tags = status.backup.tags.size
                 Text(
                     stringResource(
                         R.string.confirm_restore_backup,
-                        status.backup.anniversaries.size,
-                        status.backup.tags.size,
+                        anniversaryCount(status.backup.anniversaries.size),
+                        pluralStringResource(R.plurals.custom_tag_count, tags, tags),
                     ),
                 )
             },

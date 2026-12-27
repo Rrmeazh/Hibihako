@@ -27,6 +27,10 @@ internal enum class ArrowDirection { Right, Left }
 
 private val defaultThemeColorSource = ThemeColorSource.Wallpaper
 
+// The original unqualified key belongs to the Chinese edition.
+internal val HistoryLanguage.sourceKey
+    get() = stringPreferencesKey(if (this == HistoryLanguage.Chinese) "history_source" else "history_source_$code")
+
 internal data class Appearance(
     val mode: ThemeMode = ThemeMode.System,
     val colorSource: ThemeColorSource = defaultThemeColorSource,
@@ -47,7 +51,6 @@ internal class AppPreferences(context: Context) {
     private val themeModeKey = stringPreferencesKey("theme_mode")
     private val themeColorKey = stringPreferencesKey("theme_color")
     private val customThemeColorKey = intPreferencesKey("custom_theme_color")
-    private val historySourceKey = stringPreferencesKey("history_source")
     private val homeViewKey = stringPreferencesKey("home_view")
     private val eventOrderKey = stringPreferencesKey("event_order")
     private val futureArrowKey = stringPreferencesKey("future_arrow")
@@ -114,8 +117,8 @@ internal class AppPreferences(context: Context) {
     val eventOrder = preferences.map { values ->
         EventOrder.entries.firstOrNull { it.name == values[eventOrderKey] } ?: EventOrder.LatestFirst
     }
-    val historySource = preferences.map { values ->
-        HistorySource.entries.firstOrNull { it.storageKey == values[historySourceKey] } ?: HistorySource.Baidu
+    val historySources = preferences.map { values ->
+        HistoryLanguage.entries.associateWith { it.selectedSource(values[it.sourceKey]) }
     }
     val appearance = preferences.map { values ->
         Appearance(
@@ -144,8 +147,9 @@ internal class AppPreferences(context: Context) {
         store.edit { it[exportResolutionKey] = value }
     }
 
-    suspend fun setHistorySource(source: HistorySource) {
-        store.edit { it[historySourceKey] = source.storageKey }
+    suspend fun setHistorySource(language: HistoryLanguage, source: HistorySource) {
+        require(source in language.sources)
+        store.edit { it[language.sourceKey] = source.storageKey }
     }
 
     suspend fun setHomeView(view: HomeView) {

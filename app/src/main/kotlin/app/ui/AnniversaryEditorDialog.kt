@@ -45,10 +45,7 @@ internal fun AnniversaryEditorDialog(
     val wheels = rememberDateWheelState(initialDate)
     var choosingTag by rememberSaveable { mutableStateOf(false) }
     var confirmingDeletion by rememberSaveable { mutableStateOf(false) }
-    val untagged = stringResource(R.string.untagged)
-    val all = stringResource(R.string.all_tags)
     val tagName = tag.takeIf { it == record?.tag || it in tags } ?: tag.trim()
-    val invalidTag = tagName == all
     val editable = editStatus == EditStatus.Idle || editStatus == EditStatus.Failed
     val deleteColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
 
@@ -101,16 +98,10 @@ internal fun AnniversaryEditorDialog(
                 onValueChange = { tag = it },
                 textStyle = MaterialTheme.typography.bodyLarge,
                 label = { Text(stringResource(R.string.anniversary_tag)) },
-                placeholder = { Text(untagged) },
+                placeholder = { Text(tagLabel(null)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 enabled = editable,
-                isError = invalidTag,
-                supportingText = if (invalidTag) {
-                    { Text(stringResource(R.string.reserved_tag)) }
-                } else {
-                    null
-                },
                 trailingIcon = {
                     IconButton(
                         onClick = {
@@ -125,9 +116,9 @@ internal fun AnniversaryEditorDialog(
                 },
             )
             DropdownMenu(expanded = choosingTag, onDismissRequest = { choosingTag = false }) {
-                (listOf(untagged) + tags).forEach { option ->
-                    DropdownMenuItem(text = { Text(option) }, onClick = {
-                        tag = option
+                (listOf(null) + tags).forEach { option ->
+                    DropdownMenuItem(text = { Text(tagLabel(option)) }, onClick = {
+                        tag = option.orEmpty()
                         choosingTag = false
                     })
                 }
@@ -162,9 +153,9 @@ internal fun AnniversaryEditorDialog(
             }
             TextButton(
                 modifier = actionModifier,
-                enabled = editable && selectedDate != null && name.isNotBlank() && !invalidTag,
+                enabled = editable && selectedDate != null && name.isNotBlank(),
                 onClick = {
-                    val optionalTag = tagName.takeUnless { it.isEmpty() || it == untagged }
+                    val optionalTag = tagName.ifEmpty { null }
                     selectedDate?.let { onSave(name.trim(), it, optionalTag) }
                 },
             ) {

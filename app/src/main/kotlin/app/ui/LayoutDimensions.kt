@@ -8,10 +8,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.hibihako.app.R
 
 // 仅集中自定义尺寸。dp 为界面尺寸，sp 为字号和行高，Fraction 为占比。
 
@@ -41,7 +43,8 @@ internal fun Modifier.contentWidth(maxWidth: Dp = contentMaxWidth) = widthIn(max
 internal fun titleControlHeight(): Dp {
     val style = MaterialTheme.typography.titleLarge
     // Include fallback font metrics without changing bar height when switching tags.
-    val measured = rememberTextMeasurer().measure("日0", style).size.height
+    val sample = stringResource(R.string.date_wheel_value, 0, stringResource(R.string.date_wheel_day))
+    val measured = rememberTextMeasurer().measure(sample, style).size.height
     return with(LocalDensity.current) {
         val lineHeight = maxOf(style.lineHeight.roundToPx(), measured)
         maxOf(controlHeight.roundToPx(), lineHeight + 2 * spacingExtraSmall.roundToPx()).toDp()

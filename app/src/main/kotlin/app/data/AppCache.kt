@@ -81,10 +81,12 @@ internal class AppCache(
             }
             if (!startup) {
                 // Only the history AtomicFiles are disposable under filesDir.
-                for (source in HistorySource.entries) {
-                    for (suffix in listOf("", ".bak", ".new")) {
-                        val file = File(filesDir, source.cacheName + suffix)
-                        if (file.isFile) visit(file, CacheKind.History)
+                for (language in HistoryLanguage.entries) {
+                    for (source in language.sources) {
+                        for (suffix in listOf("", ".bak", ".new")) {
+                            val file = File(filesDir, language.cacheName(source) + suffix)
+                            if (file.isFile) visit(file, CacheKind.History)
+                        }
                     }
                 }
                 try {

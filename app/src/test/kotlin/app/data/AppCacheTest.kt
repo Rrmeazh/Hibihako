@@ -43,16 +43,18 @@ class AppCacheTest {
         val history = listOf(
             sample("files/history-baidu.json"), sample("files/history-xiaoxiao.json.bak"),
             sample("files/history-wikimedia.json.new"),
+            sample("files/history-wikimedia-en.json"), sample("files/history-muffinlabs-en.json.bak"),
+            sample("files/history-byabbe-en.json.new"),
         )
         val other = listOf(sample("external/thumbs/image"), sample("cache/nested/cache"))
         val share = sample("cache/shared_images/test.png")
         val usage = cache.scan()
-        assertEquals(12L, usage.sizes[CacheKind.History])
+        assertEquals(24L, usage.sizes[CacheKind.History])
         assertEquals(8L, usage.sizes[CacheKind.Other])
         assertEquals(4L, usage.sizes[CacheKind.Shares])
-        assertEquals(24L, usage.sizes.values.sum())
+        assertEquals(36L, usage.sizes.values.sum())
         val cleared = cache.scan(setOf(CacheKind.History))
-        assertEquals(12L, cleared.removed)
+        assertEquals(24L, cleared.removed)
         assertTrue(history.none(File::exists))
         assertTrue(other.all(File::exists))
         assertTrue(share.exists())

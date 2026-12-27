@@ -78,7 +78,8 @@ internal fun DateField(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val fieldName = stringResource(label)
-    val value = date.format(anniversaryDateFormatter)
+    val value = date.format(dateFormatter())
+    val description = stringResource(R.string.date_field_description, fieldName, value)
     var choosingDate by rememberSaveable { mutableStateOf(false) }
     OutlinedButton(
         onClick = {
@@ -87,7 +88,7 @@ internal fun DateField(
             choosingDate = true
         },
         modifier = Modifier.fillMaxWidth().heightIn(min = OutlinedTextFieldDefaults.MinHeight)
-            .semantics { contentDescription = "$fieldName $value" },
+            .semantics { contentDescription = description },
         shape = RectangleShape,
         border = null,
         contentPadding = PaddingValues(horizontal = spacingLarge),
