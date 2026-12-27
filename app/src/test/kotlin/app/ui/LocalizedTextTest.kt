@@ -13,6 +13,25 @@ import org.junit.Test
 
 class LocalizedTextTest {
     @Test
+    fun followingSystemIsDistinctFromAnExplicitAppLocale() {
+        assertEquals(AppLanguage.System, AppLanguage.fromLocale(null))
+        assertEquals("", AppLanguage.System.tag)
+        assertEquals(AppLanguage.Chinese, AppLanguage.fromLocale(Locale.forLanguageTag("zh-Hans-CN")))
+        assertEquals(AppLanguage.English, AppLanguage.fromLocale(Locale.UK))
+        assertEquals(AppLanguage.English, AppLanguage.fromLocale(Locale.US))
+    }
+
+    @Test
+    fun systemAndInAppPickersOfferTheSameLanguages() {
+        val xml = File("src/main/res/xml/locales_config.xml")
+        val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml)
+            .getElementsByTagName("locale")
+        val tags = (0 until nodes.length).map { nodes.item(it).attributes.getNamedItem("android:name").nodeValue }
+        assertEquals(AppLanguage.entries.filterNot { it == AppLanguage.System }.map { it.tag }, tags)
+        for (tag in tags) assertEquals(tag, AppLanguage.fromLocale(Locale.forLanguageTag(tag)).tag)
+    }
+
+    @Test
     fun numberAndNameCanAppearAnywhereInTheTemplate() {
         assertEquals(HighlightedText("3", "还有 ", " 天"), highlightValue("还有 %1\$s 天", "3"))
         assertEquals(HighlightedText("1", suffix = " day ago"), highlightValue("%1\$s day ago", "1"))

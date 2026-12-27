@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.basicMarquee
@@ -87,6 +88,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.hibihako.app.R
 import io.hibihako.app.data.AnniversaryStyle
 import io.hibihako.app.data.Appearance
@@ -128,6 +132,7 @@ internal fun SettingsScreen(
     var choosingHistorySource by rememberSaveable { mutableStateOf(false) }
     SettingsLayout(R.string.settings, onBack, backEnabled = navigationEnabled) {
         themeSettings()
+        LanguageSetting(enabled = navigationEnabled)
         SettingsSection(
             label = R.string.default_detail_style,
             leadingIcon = painterResource(R.drawable.ic_settings_detail),
@@ -206,6 +211,39 @@ internal fun SettingsScreen(
                 choosingHistorySource = false
             },
             onDismiss = { choosingHistorySource = false },
+        )
+    }
+}
+
+@Composable
+private fun LanguageSetting(enabled: Boolean) {
+    // An empty app locale list means "follow system", even when the device uses a supported language.
+    fun currentLanguage() = AppLanguage.fromLocale(AppCompatDelegate.getApplicationLocales()[0])
+
+    var selected by remember { mutableStateOf(currentLanguage()) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { selected = currentLanguage() }
+    SettingRow(
+        label = stringResource(R.string.language),
+        enabled = enabled,
+        onClick = { choosing = true },
+        leadingIcon = painterResource(R.drawable.ic_settings_language),
+        selectedValue = stringResource(selected.label),
+    )
+    if (choosing) {
+        SettingsChoices(
+            title = R.string.language,
+            options = AppLanguage.entries,
+            selected = selected,
+            label = { stringResource(it.label) },
+            onSelect = { language ->
+                choosing = false
+                if (language != selected) {
+                    selected = language
+                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.tag))
+                }
+            },
+            onDismiss = { choosing = false },
         )
     }
 }

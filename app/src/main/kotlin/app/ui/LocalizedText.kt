@@ -10,6 +10,20 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
+internal enum class AppLanguage(val tag: String, @StringRes val label: Int) {
+    System("", R.string.follow_system),
+    Chinese("zh-CN", R.string.language_chinese),
+    English("en", R.string.language_english);
+
+    companion object {
+        fun fromLocale(locale: Locale?): AppLanguage = when (locale?.language) {
+            "zh" -> Chinese
+            "en" -> English
+            else -> System
+        }
+    }
+}
+
 @Composable
 internal fun dateFormatter(@StringRes patternId: Int = R.string.date_pattern): DateTimeFormatter {
     val language = stringResource(R.string.resource_locale)

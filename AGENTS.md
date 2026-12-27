@@ -8,7 +8,7 @@
 
 ## 界面
 
-- Kotlin 源码在 `app/src/main/kotlin/app/`，界面文案放在 `app/src/main/res/values/strings.xml`。
+- Kotlin 源码在 `app/src/main/kotlin/app/`，界面代码集中在 `ui/`。
 - 优先使用 Material 3 默认样式。配色集中在 `ui/HibihakoTheme.kt`，界面从 `MaterialTheme.colorScheme` 取色。自定义尺寸、间距、字号和比例集中在 `ui/LayoutDimensions.kt`，能推导的值直接计算。
 - 布局用 dp，字号和行高用 sp。优先复用 `MaterialTheme.typography`，根据实测文字和可用空间排版，含文字的行随内容增高。单行文字需要缩小时复用 `AutoSizeText`。
 - 首页用 `HomeLayout` 统一计算列数和侧边距。其他页面正文用 `Modifier.contentWidth()` 限宽并居中，左右预留 `contentHorizontalPadding`。
@@ -18,6 +18,15 @@
 - 卡片、预览框和更新弹窗复用 `cardBorder()`，卡片内用分隔线区分子项。描边按钮用 `primaryButtonBorder()`，颜色圆点用 `ColorSwatch`。
 - 设置开关和分段控件复用 `SettingsToggle` 和 `SettingSegments`。外部链接统一用 `Context.openLink()`。
 - 方块、详情和分享共用 `AnniversaryCardLayout.kt` 和 `AnniversaryCardRenderer.kt`，按卡片边长缩放。预览与导出共用字体、图标和名称逻辑，预览边框不写入图片。
+
+## 多语言
+
+- 在 `app/src/main/res/` 下同步维护 `values/strings.xml`（默认简体中文）和 `values-en/strings.xml`（英文）。无需翻译的名称只在默认资源中声明 `translatable="false"`。
+- 界面文案和无障碍描述都用字符串资源。Compose 中用 `stringResource` 读取完整句子，避免硬编码和拼接。各语言保持资源键、占位符编号和类型一致，可按语序调整占位符位置。
+- 涉及单复数时用 `plurals` 和 `pluralStringResource`，英文提供 `one` 和 `other`。界面日期复用 `dateFormatter()`。
+- 中英文共用布局，按可用空间和实际文字长度排版，避免按中文字符数固定控件宽度。
+- 业务判断和持久化使用稳定的 ID 或枚举值，不依赖译文。切换语言可能重建 Activity，用 `rememberSaveable` 或 ViewModel 保留必要的输入和页面状态。
+- 新增语言时同步更新 `AppLanguage` 和 `res/xml/locales_config.xml`，核对 `resource_locale`、日期格式及「历史上的今天」的数据源和语言回退规则。
 
 ## 数据与兼容性
 
@@ -40,6 +49,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 - 每次成功构建新的调试 APK 后，覆盖安装到维护者连接的设备并报告结果。连接多台设备时，先确认目标，再用 `adb -s` 指定序列号。
 - 真机验证覆盖改动的入口和结果。备份、恢复和删除用独立测试数据。清除应用数据、卸载应用或覆盖维护者现有记录前，先征得维护者同意。
+- 界面或文案改动需在中英文下检查换行、截断和控件重叠。涉及数量时核对 0、1 和多项的显示。切换语言后检查页面状态，测试结束后恢复原语言设置。
 - 外观改动按需核对预览、保存和取消，测试后恢复临时设置。改动卡片绘制时，对照方块、详情、分享预览和导出图片。
 - 验证名称时，给首页和已有快捷方式设置不同的测试名称，分别核对首页顶栏、详情、分享预览和导出图片。
 
