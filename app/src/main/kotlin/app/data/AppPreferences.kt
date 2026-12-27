@@ -22,6 +22,8 @@ internal const val defaultThemeColor = 0xFF3F654E.toInt()
 internal enum class ThemeMode { System, Light, Dark }
 internal enum class ThemeColorSource { Custom, Wallpaper }
 internal enum class HomeView { Grid, List, Calendar }
+internal enum class EventOrder { LatestFirst, EarliestFirst }
+internal enum class ArrowDirection { Right, Left }
 
 private val defaultThemeColorSource = ThemeColorSource.Wallpaper
 
@@ -30,6 +32,7 @@ internal data class Appearance(
     val colorSource: ThemeColorSource = defaultThemeColorSource,
     val customColor: Int = defaultThemeColor,
     val homeTitle: String? = null,
+    val futureArrow: ArrowDirection = ArrowDirection.Right,
 )
 
 internal class AppPreferences(context: Context) {
@@ -46,6 +49,8 @@ internal class AppPreferences(context: Context) {
     private val customThemeColorKey = intPreferencesKey("custom_theme_color")
     private val historySourceKey = stringPreferencesKey("history_source")
     private val homeViewKey = stringPreferencesKey("home_view")
+    private val eventOrderKey = stringPreferencesKey("event_order")
+    private val futureArrowKey = stringPreferencesKey("future_arrow")
     private val homeTitleKey = stringPreferencesKey("home_title")
     private val autoCheckKey = booleanPreferencesKey("auto_check_updates")
     private val ignoredVersionKey = stringPreferencesKey("ignored_update_version")
@@ -106,6 +111,9 @@ internal class AppPreferences(context: Context) {
     val homeView = preferences.map { values ->
         HomeView.entries.firstOrNull { it.name == values[homeViewKey] } ?: HomeView.Grid
     }
+    val eventOrder = preferences.map { values ->
+        EventOrder.entries.firstOrNull { it.name == values[eventOrderKey] } ?: EventOrder.LatestFirst
+    }
     val historySource = preferences.map { values ->
         HistorySource.entries.firstOrNull { it.storageKey == values[historySourceKey] } ?: HistorySource.Baidu
     }
@@ -119,6 +127,7 @@ internal class AppPreferences(context: Context) {
             },
             customColor = values.readCustomThemeColor(),
             homeTitle = values[homeTitleKey],
+            futureArrow = ArrowDirection.entries.firstOrNull { it.name == values[futureArrowKey] } ?: ArrowDirection.Right,
         )
     }
 
@@ -141,6 +150,14 @@ internal class AppPreferences(context: Context) {
 
     suspend fun setHomeView(view: HomeView) {
         store.edit { it[homeViewKey] = view.name }
+    }
+
+    suspend fun setEventOrder(order: EventOrder) {
+        store.edit { it[eventOrderKey] = order.name }
+    }
+
+    suspend fun setFutureArrow(direction: ArrowDirection) {
+        store.edit { it[futureArrowKey] = direction.name }
     }
 
     suspend fun setHomeTitle(title: String) {

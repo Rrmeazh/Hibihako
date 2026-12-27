@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import io.hibihako.app.data.Appearance
+import io.hibihako.app.data.ArrowDirection
 import io.hibihako.app.data.ThemeColorSource
 import io.hibihako.app.data.ThemeMode
 
@@ -83,8 +84,12 @@ internal fun HibihakoTheme(appearance: Appearance, dark: Boolean, content: @Comp
             outlineVariant = colors.primary.copy(alpha = 0.65f).compositeOver(card),
         )
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    CompositionLocalProvider(LocalFutureArrow provides appearance.futureArrow) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
 }
+
+internal val LocalFutureArrow = staticCompositionLocalOf { ArrowDirection.Right }
 
 private val ColorScheme.disabledButtonColor get() = onSurface.copy(alpha = 0.12f)
 internal val ColorScheme.disabledContentColor get() = onSurface.copy(alpha = 0.38f)

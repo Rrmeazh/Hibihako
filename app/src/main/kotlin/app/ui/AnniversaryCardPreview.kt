@@ -57,7 +57,7 @@ internal fun anniversaryCardOptions(
         title = record.name,
         direction = direction,
         unit = if (compact && direction != null) stringResource(R.string.day_unit) else null,
-        countdownShape = CountdownShape(distance, style.roundedCountdown),
+        countdownShape = CountdownShape(countdownArrow(distance, LocalFutureArrow.current), style.roundedCountdown),
         countdown = if (distance == 0L) stringResource(R.string.date_today) else abs(distance).toString(),
         date = record.date.format(if (compact) squareDateFormatter else anniversaryDateFormatter),
         tag = if (compact || style.showTag) record.tag ?: stringResource(R.string.untagged) else null,

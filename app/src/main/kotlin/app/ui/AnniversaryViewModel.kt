@@ -18,10 +18,12 @@ import io.hibihako.app.data.AppFonts
 import io.hibihako.app.data.AppIconStore
 import io.hibihako.app.data.AppPreferences
 import io.hibihako.app.data.Appearance
+import io.hibihako.app.data.ArrowDirection
 import io.hibihako.app.data.BackgroundImage
 import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.BackgroundPhotoStore
 import io.hibihako.app.data.DuplicateTagNameException
+import io.hibihako.app.data.EventOrder
 import io.hibihako.app.data.FontSelection
 import io.hibihako.app.data.HistoryOnThisDay
 import io.hibihako.app.data.HistorySource
@@ -43,9 +45,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -55,6 +59,12 @@ import kotlinx.coroutines.withContext
 
 internal enum class EditStatus { Idle, Working, Saved, Deleted, Failed }
 internal enum class TagEditStatus { Idle, Working, Completed, Duplicate, Failed }
+
+// Stable date sorting preserves the database's ID order for events on the same day.
+internal fun List<AnniversaryCardData>.sortedByDate(order: EventOrder) = when (order) {
+    EventOrder.LatestFirst -> sortedByDescending { it.date }
+    EventOrder.EarliestFirst -> sortedBy { it.date }
+}
 
 internal sealed interface BackupStatus {
     data object Idle : BackupStatus
@@ -77,6 +87,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         val dataMutex = Mutex()
     }
 
+    val eventOrder = preferences.eventOrder.stateIn(viewModelScope, SharingStarted.Eagerly, EventOrder.LatestFirst)
     val records = repository.records
         .map { stored ->
             stored.map { row ->
@@ -86,6 +97,8 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
                 )
             }
         }
+        .combine(eventOrder) { cards, order -> cards.sortedByDate(order) }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val tags = repository.tags.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -288,6 +301,10 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     fun setHistorySource(source: HistorySource) = savePreference { preferences.setHistorySource(source) }
 
     fun setHomeView(view: HomeView) = savePreference { preferences.setHomeView(view) }
+
+    fun setEventOrder(order: EventOrder) = savePreference { preferences.setEventOrder(order) }
+
+    fun setFutureArrow(direction: ArrowDirection) = savePreference { preferences.setFutureArrow(direction) }
 
     fun setHomeTitle(title: String) = savePreference { preferences.setHomeTitle(title) }
 

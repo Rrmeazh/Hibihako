@@ -57,6 +57,9 @@
     <string name="settings_expanded">已展开</string>
     <string name="settings_collapsed">已收起</string>
     <string name="appearance_settings">外观设置</string>
+    <string name="arrow_direction">箭头条带方向</string>
+    <string name="arrow_future_right">过去\u00A0←\u3000未来\u00A0→</string>
+    <string name="arrow_future_left">过去\u00A0→\u3000未来\u00A0←</string>
     <string name="app_icon">应用图标</string>
     <string name="app_icon_hint">由于 Android 不允许直接替换应用的启动图标与名称，下列设置只会作用于应用内与快捷方式。</string>
     <string name="reset_app_icon">恢复默认图标</string>
@@ -77,6 +80,9 @@
     <string name="font_hint_legacy">支持 TTF 和 OTF 格式。</string>
     <string name="font_invalid">无法载入字体，请选择有效的 TTF 或 OTF 文件（最大 64 MB）</string>
     <string name="default_detail_style">详情页默认设置</string>
+    <string name="event_order">事件排序</string>
+    <string name="latest_first">从晚到早</string>
+    <string name="earliest_first">从早到晚</string>
     <string name="dark_mode">深色模式</string>
     <string name="follow_system">跟随系统</string>
     <string name="light_mode">浅色</string>

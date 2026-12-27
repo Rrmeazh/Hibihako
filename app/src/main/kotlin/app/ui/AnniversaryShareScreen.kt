@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -257,7 +255,7 @@ internal fun AnniversaryShareScreen(
         },
     ) { insets ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState())
+            modifier = Modifier.fillMaxSize().padding(insets).verticalScrollWithScrollbar()
                 .padding(horizontal = contentHorizontalPadding, vertical = spacingMedium)
                 .wrapContentWidth().contentWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,

@@ -25,12 +25,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -92,6 +90,8 @@ import androidx.core.graphics.drawable.toBitmap
 import io.hibihako.app.R
 import io.hibihako.app.data.AnniversaryStyle
 import io.hibihako.app.data.Appearance
+import io.hibihako.app.data.ArrowDirection
+import io.hibihako.app.data.EventOrder
 import io.hibihako.app.data.HistorySource
 import io.hibihako.app.data.ThemeColorSource
 import io.hibihako.app.data.ThemeMode
@@ -109,6 +109,8 @@ internal fun SettingsScreen(
     exportResolution: Int,
     defaultStyle: AnniversaryStyle,
     onDefaultStyleChange: (AnniversaryStyle) -> Unit,
+    eventOrder: EventOrder,
+    onEventOrderChange: (EventOrder) -> Unit,
     onResolutionChange: (Int) -> Unit,
     historySource: HistorySource?,
     onHistorySourceChange: (HistorySource) -> Unit,
@@ -120,6 +122,7 @@ internal fun SettingsScreen(
     backupSettings: @Composable () -> Unit,
 ) {
     var styleExpanded by rememberSaveable { mutableStateOf(false) }
+    var choosingOrder by rememberSaveable { mutableStateOf(false) }
     var choosingResolution by rememberSaveable { mutableStateOf(false) }
     var choosingHistorySource by rememberSaveable { mutableStateOf(false) }
     SettingsLayout(R.string.settings, onBack, backEnabled = navigationEnabled) {
@@ -132,6 +135,12 @@ internal fun SettingsScreen(
         ) {
             DetailStyleOptions(defaultStyle, onChange = onDefaultStyleChange)
         }
+        SettingRow(
+            label = stringResource(R.string.event_order),
+            onClick = { choosingOrder = true },
+            leadingIcon = painterResource(R.drawable.ic_settings_sort),
+            selectedValue = stringResource(eventOrder.label),
+        )
         SettingsLink(
             R.string.tag_management,
             enabled = navigationEnabled,
@@ -159,6 +168,19 @@ internal fun SettingsScreen(
         ) { onOpen(SettingsPage.About) }
     }
 
+    if (choosingOrder) {
+        SettingsChoices(
+            title = R.string.event_order,
+            options = EventOrder.entries,
+            selected = eventOrder,
+            label = { stringResource(it.label) },
+            onSelect = {
+                choosingOrder = false
+                if (it != eventOrder) onEventOrderChange(it)
+            },
+            onDismiss = { choosingOrder = false },
+        )
+    }
     if (choosingResolution) {
         SettingsChoices(
             title = R.string.default_export_resolution,
@@ -197,6 +219,7 @@ internal fun ThemeSettings(
     onFonts: () -> Unit,
     onAppIcon: () -> Unit,
     onHomeTitleChange: (String) -> Unit,
+    onFutureArrowChange: (ArrowDirection) -> Unit,
     onModeChange: (ThemeMode) -> Unit,
 ) {
     SettingsSection(
@@ -205,7 +228,13 @@ internal fun ThemeSettings(
         expanded = expanded,
         onToggle = onToggle,
     ) {
-        ThemeModeRow(appearance.mode, onModeChange)
+        AppearanceChoice(
+            title = R.string.dark_mode,
+            options = ThemeMode.entries,
+            selected = appearance.mode,
+            label = { stringResource(it.label) },
+            onChange = onModeChange,
+        )
         val wallpaper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && appearance.colorSource == ThemeColorSource.Wallpaper
         SettingsItem(
             label = stringResource(R.string.theme_color),
@@ -227,6 +256,13 @@ internal fun ThemeSettings(
             AppIcon(Modifier.size(appIconSize))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
+        AppearanceChoice(
+            title = R.string.arrow_direction,
+            options = ArrowDirection.entries,
+            selected = appearance.futureArrow,
+            label = { stringResource(it.label) },
+            onChange = onFutureArrowChange,
+        )
     }
 }
 
@@ -272,24 +308,30 @@ private fun HomeTitleSetting(title: String?, onSave: (String) -> Unit) {
 }
 
 @Composable
-private fun ThemeModeRow(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
-    var choosingMode by rememberSaveable { mutableStateOf(false) }
+private fun <T> AppearanceChoice(
+    @StringRes title: Int,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onChange: (T) -> Unit,
+) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
     SettingsItem(
-        label = stringResource(R.string.dark_mode),
-        selectedValue = stringResource(mode.label),
-        onClick = { choosingMode = true },
+        label = stringResource(title),
+        selectedValue = label(selected),
+        onClick = { choosing = true },
     ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
-    if (choosingMode) {
+    if (choosing) {
         SettingsChoices(
-            title = R.string.dark_mode,
-            options = ThemeMode.entries,
-            selected = mode,
-            label = { stringResource(it.label) },
+            title = title,
+            options = options,
+            selected = selected,
+            label = label,
             onSelect = {
-                choosingMode = false
-                if (it != mode) onModeChange(it)
+                choosing = false
+                if (it != selected) onChange(it)
             },
-            onDismiss = { choosingMode = false },
+            onDismiss = { choosing = false },
         )
     }
 }
@@ -366,6 +408,18 @@ internal fun SettingsSection(
         }
     }
 }
+
+private val EventOrder.label: Int
+    @StringRes get() = when (this) {
+        EventOrder.LatestFirst -> R.string.latest_first
+        EventOrder.EarliestFirst -> R.string.earliest_first
+    }
+
+private val ArrowDirection.label: Int
+    @StringRes get() = when (this) {
+        ArrowDirection.Right -> R.string.arrow_future_right
+        ArrowDirection.Left -> R.string.arrow_future_left
+    }
 
 private val ThemeMode.label: Int
     @StringRes get() = when (this) {
@@ -563,7 +617,7 @@ internal fun SettingsLayout(
         topBar = { ContentTopBar(title, onBack, backEnabled) },
     ) { insets ->
         Column(
-            modifier = Modifier.fillMaxWidth().padding(insets).verticalScroll(rememberScrollState())
+            modifier = Modifier.fillMaxWidth().padding(insets).verticalScrollWithScrollbar()
                 .padding(horizontal = contentHorizontalPadding)
                 .padding(top = spacingLarge, bottom = if (bottomBar == null) spacingLarge else 0.dp)
                 .wrapContentWidth().contentWidth(),
@@ -590,7 +644,7 @@ private fun <T> SettingsChoices(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+            Column(Modifier.selectableGroup().verticalScrollWithScrollbar(inOuterPadding = true)) {
                 options.forEach { option ->
                     val optionEnabled = enabled(option)
                     Row(

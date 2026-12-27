@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Share
@@ -144,7 +142,7 @@ internal fun AnniversaryDetailScreen(
             }
             Box(
                 modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
-                    .imePadding().verticalScroll(rememberScrollState())
+                    .imePadding().verticalScrollWithScrollbar()
                     .padding(horizontal = contentHorizontalPadding, vertical = spacingLarge),
                 // Center on the full screen while keeping the top bar clear on short displays.
                 contentAlignment = Alignment { size, space, _ ->

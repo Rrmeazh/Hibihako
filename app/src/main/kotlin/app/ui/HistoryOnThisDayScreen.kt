@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -107,8 +108,10 @@ private fun HistoryList(date: LocalDate, source: HistorySource, events: List<His
         HistorySource.Wikimedia -> "https://zh.wikipedia.org/wiki/${Uri.encode("${date.monthValue}月${date.dayOfMonth}日")}"
         HistorySource.XiaoXiao -> "https://xxapi.cn/doc/history"
     }
+    val listState = rememberLazyListState()
     LazyColumn(
-        modifier = modifier,
+        state = listState,
+        modifier = modifier.verticalScrollbar(listState),
         contentPadding = PaddingValues(
             start = contentHorizontalPadding, end = contentHorizontalPadding,
             top = cardGap, bottom = spacingExtraLarge,

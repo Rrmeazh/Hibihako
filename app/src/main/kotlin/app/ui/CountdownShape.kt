@@ -7,12 +7,20 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import io.hibihako.app.data.ArrowDirection
 
-internal data class ListCountdownShape(private val distance: Long) : Shape {
+internal fun countdownArrow(distance: Long, futureArrow: ArrowDirection): ArrowDirection? = when {
+    distance == 0L -> null
+    distance > 0 -> futureArrow
+    futureArrow == ArrowDirection.Right -> ArrowDirection.Left
+    else -> ArrowDirection.Right
+}
+
+internal data class ListCountdownShape(private val arrow: ArrowDirection?) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val (width, height) = size
         val path = Path()
-        if (distance == 0L) {
+        if (arrow == null) {
             path.addRoundRect(0f, 0f, width, height, height / 2, height / 2, Path.Direction.CW)
         } else {
             // Keep the notch inside the text padding at large font scales.
@@ -21,9 +29,9 @@ internal data class ListCountdownShape(private val distance: Long) : Shape {
                 width * arrowWidthFraction,
                 with(density) { arrowMaxDepth.toPx() },
             )
-            val tip = if (distance > 0) width else 0f
+            val tip = if (arrow == ArrowDirection.Right) width else 0f
             val tail = width - tip
-            val shoulder = if (distance > 0) width - depth else depth
+            val shoulder = if (arrow == ArrowDirection.Right) width - depth else depth
             path.moveTo(tail, 0f)
             path.lineTo(shoulder, 0f)
             path.lineTo(tip, height / 2)
@@ -36,9 +44,9 @@ internal data class ListCountdownShape(private val distance: Long) : Shape {
     }
 }
 
-internal data class CountdownShape(private val distance: Long, val rounded: Boolean) {
+internal data class CountdownShape(private val arrow: ArrowDirection?, val rounded: Boolean) {
     fun inset(width: Float, height: Float): Float =
-        if (rounded || distance == 0L) 0f else minOf(height * stripInsetHeightFraction, width * stripInsetWidthFraction)
+        if (rounded || arrow == null) 0f else minOf(height * stripInsetHeightFraction, width * stripInsetWidthFraction)
 
     fun path(width: Float, height: Float): Path = Path().apply {
         if (rounded) {
@@ -47,7 +55,7 @@ internal data class CountdownShape(private val distance: Long, val rounded: Bool
             return@apply
         }
         addRect(0f, 0f, width, height, Path.Direction.CW)
-        if (distance == 0L) return@apply
+        if (arrow == null) return@apply
 
         // Cut two parallel chevrons through the strip so photos show through as well.
         fillType = Path.FillType.EVEN_ODD
@@ -55,8 +63,8 @@ internal data class CountdownShape(private val distance: Long, val rounded: Bool
         val stroke = side * stripStrokeFraction
         val depth = side * stripDepthFraction
         fun cutout(start: Float) {
-            val edge = start + if (distance > 0) 0f else depth
-            val point = start + if (distance > 0) depth else 0f
+            val edge = start + if (arrow == ArrowDirection.Right) 0f else depth
+            val point = start + if (arrow == ArrowDirection.Right) depth else 0f
             moveTo(edge, 0f)
             lineTo(point, height / 2)
             lineTo(edge, height)

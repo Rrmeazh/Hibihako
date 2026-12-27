@@ -32,6 +32,8 @@ internal val appIconSize = 32.dp
 internal const val appIconCornerPercent = 25
 internal val contentHorizontalPadding = 24.dp
 internal val cardGap = 12.dp
+internal val scrollbarWidth = 3.dp
+internal const val scrollbarAlpha = 0.5f
 
 internal fun Modifier.contentWidth(maxWidth: Dp = contentMaxWidth) = widthIn(max = maxWidth).fillMaxWidth()
 

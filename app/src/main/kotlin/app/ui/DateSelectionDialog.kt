@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -116,7 +114,7 @@ private fun DateSelectionDialog(date: LocalDate, onSelect: (LocalDate) -> Unit, 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_anniversary_date)) },
-        text = { DateWheels(wheels, Modifier.verticalScroll(rememberScrollState())) },
+        text = { DateWheels(wheels, Modifier.verticalScrollWithScrollbar(inOuterPadding = true)) },
         confirmButton = {
             TextButton(
                 enabled = wheels.selectedDate != null,

@@ -68,7 +68,7 @@ internal data class CalendarSelection(val month: YearMonth, val day: Int? = null
 @Composable
 internal fun AnniversaryCalendar(
     records: List<AnniversaryCardData>,
-    sideBySide: Boolean,
+    layout: HomeLayout,
     today: LocalDate,
     selection: CalendarSelection?,
     onSelect: (CalendarSelection) -> Unit,
@@ -90,14 +90,21 @@ internal fun AnniversaryCalendar(
             onSelect(it)
         }
     }
-    Row(modifier.padding(top = cardGap), horizontalArrangement = Arrangement.spacedBy(cardGap)) {
+    // A short window scrolls the month and its events as one list.
+    val sideBySide = layout.columns == 2
+    var viewportHeight by remember { mutableIntStateOf(0) }
+    var headerHeight by remember { mutableIntStateOf(0) }
+    var firstHeight by remember { mutableIntStateOf(0) }
+    val pinMonth = !sideBySide && headerHeight + firstHeight <= viewportHeight
+    Row(
+        modifier.padding(top = cardGap)
+            .verticalScrollbar(listState, pinnedHeight = if (pinMonth) headerHeight else 0)
+            .padding(horizontal = layout.sidePadding),
+        horizontalArrangement = Arrangement.spacedBy(cardGap),
+    ) {
         if (sideBySide) {
             calendar(Modifier.weight(1f).verticalScroll(rememberScrollState()))
         }
-        // A short window scrolls the month and its events as one list.
-        var viewportHeight by remember { mutableIntStateOf(0) }
-        var headerHeight by remember { mutableIntStateOf(0) }
-        var firstHeight by remember { mutableIntStateOf(0) }
         val firstRow = if (sideBySide) Modifier else Modifier.onSizeChanged { firstHeight = it.height }
         val header: @Composable () -> Unit = {
             calendar(
@@ -112,7 +119,7 @@ internal fun AnniversaryCalendar(
             contentPadding = PaddingValues(bottom = spacingExtraLarge),
         ) {
             if (!sideBySide) {
-                if (headerHeight + firstHeight <= viewportHeight) {
+                if (pinMonth) {
                     stickyHeader(key = "month") { header() }
                 } else {
                     item(key = "month") { header() }
@@ -149,7 +156,7 @@ private fun MonthPanel(
 ) {
     val colors = MaterialTheme.colorScheme
     val yearsByDay = remember(byDay) {
-        byDay.mapValues { (_, events) -> events.map { it.date.year }.distinct() }
+        byDay.mapValues { (_, events) -> events.map { it.date.year }.distinct().sortedDescending() }
     }
     val years = remember(yearsByDay) { yearsByDay.values.flatten().distinct().sortedDescending() }
     val dark = colors.surface.luminance() < 0.5f

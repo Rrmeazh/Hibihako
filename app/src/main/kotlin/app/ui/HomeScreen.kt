@@ -150,6 +150,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     val historySource by viewModel.historySource.collectAsStateWithLifecycle()
     val backupStatus by viewModel.backupStatus.collectAsStateWithLifecycle()
     val homeView by viewModel.homeView.collectAsStateWithLifecycle()
+    val eventOrder by viewModel.eventOrder.collectAsStateWithLifecycle()
     val listState = rememberLazyGridState()
     val searchListState = rememberLazyGridState()
     val tagNames = remember(tags) { tags.map { it.name } }
@@ -273,6 +274,12 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             exportResolution = exportResolution,
             defaultStyle = defaultStyle,
             onDefaultStyleChange = viewModel::setDefaultStyle,
+            eventOrder = eventOrder,
+            onEventOrderChange = {
+                listState.requestScrollToItem(0)
+                searchListState.requestScrollToItem(0)
+                viewModel.setEventOrder(it)
+            },
             onResolutionChange = viewModel::setExportResolution,
             historySource = historySource,
             onHistorySourceChange = viewModel::setHistorySource,
@@ -289,6 +296,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                     onFonts = { settingsPage = SettingsPage.Fonts },
                     onAppIcon = { settingsPage = SettingsPage.AppIcon },
                     onHomeTitleChange = viewModel::setHomeTitle,
+                    onFutureArrowChange = viewModel::setFutureArrow,
                     onModeChange = viewModel::setThemeMode,
                 )
             },
@@ -548,13 +556,13 @@ internal fun HomeScreen(
                 } else if (homeView == HomeView.Calendar) {
                     AnniversaryCalendar(
                         records = filteredRecords,
-                        sideBySide = layout.columns == 2,
+                        layout = layout,
                         today = today,
                         selection = calendarSelection,
                         onSelect = onCalendarSelect,
                         listState = listState,
                         onOpen = openRecord,
-                        modifier = listModifier.padding(horizontal = layout.sidePadding),
+                        modifier = listModifier,
                     )
                 } else {
                     AnniversaryCards(
@@ -641,7 +649,7 @@ private fun AnniversaryCards(
         columns = GridCells.Fixed(layout.columns),
         state = listState,
         horizontalArrangement = Arrangement.spacedBy(cardGap),
-        modifier = modifier.padding(top = cardGap),
+        modifier = modifier.padding(top = cardGap).verticalScrollbar(listState, layout.columns),
         contentPadding = PaddingValues(
             start = layout.sidePadding, end = layout.sidePadding, bottom = spacingExtraLarge,
         ),
@@ -733,7 +741,8 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                     modifier = Modifier.weight(1f),
                     style = nameStyle,
                 )
-                CountdownSurface(ListCountdownShape(distance)) {
+                val arrow = countdownArrow(distance, LocalFutureArrow.current)
+                CountdownSurface(ListCountdownShape(arrow)) {
                     val padding = Modifier.badgePadding(spacingMedium, nameStyle.lineHeight)
                     if (distance == 0L) {
                         Text(

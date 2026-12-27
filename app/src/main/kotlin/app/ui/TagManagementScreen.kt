@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -88,8 +89,10 @@ internal fun TagManagementScreen(
                 Text(stringResource(R.string.no_custom_tags), color = colors.onSurfaceVariant)
             }
         } else {
+            val listState = rememberLazyListState()
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(insets),
+                state = listState,
+                modifier = Modifier.fillMaxSize().padding(insets).verticalScrollbar(listState),
                 contentPadding = PaddingValues(horizontal = contentHorizontalPadding, vertical = spacingLarge),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(spacingMedium),
