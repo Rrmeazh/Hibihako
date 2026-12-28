@@ -24,7 +24,7 @@ class AppCacheTest {
     @Test
     fun startupRemovesEvenFreshSharesAndAbandonedDraftsOnly() = runBlocking {
         val stale = listOf(
-            sample("cache/shared_images/recent.png"),
+            sample("cache/shared_images/recent.png"), sample("cache/updates/old.apk"),
             sample("cache/fonts/font1.ttf"),
             sample("cache/restore-123/sub/photo.image"),
         )
@@ -32,7 +32,7 @@ class AppCacheTest {
             sample("files/history-baidu.json"), sample("cache/other.bin"), sample("external/foo"),
             sample("files/fonts/font1.ttf"), sample("cache/anniversaries.db.lck"),
         )
-        assertEquals(12L, cache.cleanAtStartup().removed)
+        assertEquals(16L, cache.cleanAtStartup().removed)
         assertTrue(stale.none(File::exists))
         assertFalse(File(temp.root, "cache/restore-123").exists())
         assertTrue(retained.all(File::exists))
@@ -89,19 +89,22 @@ class AppCacheTest {
     @Test
     fun keepsActivePreviewsAndRestoreDirectoriesUntilRelease() = runBlocking {
         val draft = AppCache.createDraft { sample("cache/fonts/font.ttf") }
+        val apk = AppCache.createDraft { sample("cache/updates/active.apk") }
         val restore = AppCache.createDraft { requireNotNull(sample("cache/restore-42/photo.image").parentFile) }
         try {
             assertEquals(0L, cache.cleanAtStartup().removed)
             assertEquals(0L, cache.scan(CacheKind.entries.toSet()).removed)
             assertTrue(draft.exists())
+            assertTrue(apk.exists())
             assertTrue(File(restore, "photo.image").exists())
         } finally {
             AppCache.release(draft)
+            AppCache.release(apk)
             AppCache.release(restore)
         }
         val share = sample("cache/shared_images/preview.png")
-        assertEquals(8L, cache.scan().sizes[CacheKind.Other])
-        assertEquals(8L, cache.scan(setOf(CacheKind.Other)).removed)
+        assertEquals(12L, cache.scan().sizes[CacheKind.Other])
+        assertEquals(12L, cache.scan(setOf(CacheKind.Other)).removed)
         assertFalse(draft.exists())
         assertFalse(restore.exists())
         assertTrue(share.exists())

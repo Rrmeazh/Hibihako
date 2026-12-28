@@ -94,7 +94,7 @@ internal fun HistoryOnThisDayScreen(
                     TextButton(onClick = {
                         result = null
                         retry++
-                    }) { Text(stringResource(R.string.history_retry)) }
+                    }) { Text(stringResource(R.string.retry)) }
                 }
             }
             else -> {

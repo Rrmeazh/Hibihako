@@ -1,18 +1,25 @@
 package io.hibihako.app.ui
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +53,7 @@ internal fun anniversaryCardOptions(
     val datePattern = if (compact) R.string.date_pattern_square else R.string.date_pattern_detail
     return CardOptions(
         mode = mode,
+        fonts = LocalDensity.current.cardFontSizes(mode),
         typeface = LocalAppTypeface.current,
         title = cardTitle(record.name, distance, compact),
         isToday = distance == 0L,
@@ -79,10 +87,29 @@ internal fun AnniversaryCardPreview(
         return
     }
     val context = LocalContext.current
-    Spacer(
-        modifier.semantics { contentDescription = description }.drawWithCache {
-            val renderer = CardRenderer(context, options, size.minDimension)
-            onDrawBehind { drawIntoCanvas { renderer.draw(it.nativeCanvas) } }
-        },
-    )
+    BoxWithConstraints(
+        modifier.semantics { contentDescription = description },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val side = minOf(constraints.maxWidth, constraints.maxHeight)
+        if (side == 0) return@BoxWithConstraints
+        val renderer = remember(context, options, side) { CardRenderer(context, options, side.toFloat()) }
+        Spacer(Modifier.matchParentSize().drawBehind {
+            drawIntoCanvas { renderer.draw(it.nativeCanvas) }
+        })
+        renderer.titleMarquee?.let { ScrollingCardLine(it, renderer.contentWidth) }
+        renderer.dateMarquee?.let { ScrollingCardLine(it, renderer.contentWidth) }
+    }
+}
+
+@Composable
+private fun ScrollingCardLine(line: CardMarquee, viewport: Float) {
+    val frame = with(LocalDensity.current) {
+        Modifier.offset(y = line.top.toDp())
+            .width(viewport.toDp())
+            .height(line.text.height.toDp())
+            .basicMarquee(iterations = Int.MAX_VALUE)
+            .width(line.text.width.toDp())
+    }
+    Spacer(frame.drawBehind { drawIntoCanvas { line.text.draw(it.nativeCanvas) } })
 }

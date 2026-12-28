@@ -1,18 +1,31 @@
 package io.hibihako.app.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AnniversaryCardLayoutTest {
     @Test
-    fun standardScalesTextAndTagAsPairs() {
+    fun onlyOverflowingCompactLinesScroll() {
+        for (mode in CardMode.entries) {
+            assertFalse(mode.needsMarquee(99, 100f))
+            assertFalse(mode.needsMarquee(100, 100f))
+            assertEquals(1f, mode.dateScale(100, 100f), 0f)
+        }
+        assertTrue(CardMode.Compact.needsMarquee(125, 100f))
+        assertEquals(1f, CardMode.Compact.dateScale(125, 100f), 0f)
+        assertFalse(CardMode.Standard.needsMarquee(125, 100f))
+        assertEquals(0.8f, CardMode.Standard.dateScale(125, 100f), 1e-6f)
+    }
+
+    @Test
+    fun eachModeKeepsItsOwnPaddingAndCountdownScale() {
         val compact = CardMode.Compact
         val standard = CardMode.Standard
         assertEquals(standardMarginScale, standard.marginFraction / compact.marginFraction, 1e-9)
-        assertEquals(standardTextScale, standard.titleFraction / compact.titleFraction, 1e-9)
-        assertEquals(standardTextScale, standard.dateFraction / compact.dateFraction, 1e-9)
-        assertEquals(standardTagScale, standard.tagFraction / compact.tagFraction, 1e-9)
-        assertEquals(standardTagScale, standard.tagPaddingFraction / compact.tagPaddingFraction, 1e-9)
+        assertEquals(compactTagPaddingFraction, compact.tagPaddingFraction, 1e-9)
+        assertEquals(standardTagPaddingFraction, standard.tagPaddingFraction, 1e-9)
         assertEquals(standardCountdownScale, standard.countdownScale / compact.countdownScale, 1e-9)
     }
 

@@ -52,7 +52,12 @@ internal fun AppearanceEditor(
         onBack = onCancel,
         backEnabled = enabled,
         bottomBar = {
-            AppearanceActions(enabled, canSave, onCancel) {
+            AppearanceActions(
+                enabled, canSave, onCancel,
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
+                    .padding(horizontal = contentHorizontalPadding, vertical = spacingMedium)
+                    .wrapContentWidth().contentWidth(),
+            ) {
                 saving = true
                 scope.launch {
                     try {
@@ -89,12 +94,11 @@ internal fun AppearanceActions(
     enabled: Boolean,
     canSave: Boolean,
     onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
     onSave: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().navigationBarsPadding().imePadding()
-            .padding(horizontal = contentHorizontalPadding, vertical = spacingMedium)
-            .wrapContentWidth().contentWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(spacingMedium),
     ) {
         OutlinedButton(

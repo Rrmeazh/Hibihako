@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -134,21 +136,24 @@ internal fun AnniversaryShareScreen(
     }
 
     val options = anniversaryCardOptions(record, today, shareBackground, style)
+    var previewSide by remember { mutableIntStateOf(0) }
     val exportResolution = maxOf(defaultResolution, shareBackground.photo?.pixelSize ?: 0)
     val invalidPhoto = overrideBackground && photoFailed
-    val ready = !loadingPhoto && !invalidPhoto
+    val ready = previewSide > 0 && !loadingPhoto && !invalidPhoto
     val busy = exporting || waitingForDocument || documentUri != null
     BackHandler(enabled = busy) {}
 
-    LaunchedEffect(documentUri, loadingPhoto) {
+    suspend fun renderImage() = renderShareExport(application, options, previewSide, exportResolution)
+
+    LaunchedEffect(documentUri, loadingPhoto, previewSide > 0) {
         val uri = documentUri ?: return@LaunchedEffect
-        if (loadingPhoto) return@LaunchedEffect
+        if (loadingPhoto || previewSide == 0) return@LaunchedEffect
         if (invalidPhoto) {
             documentUri = null
             return@LaunchedEffect
         }
         try {
-            val bitmap = renderShareExport(application, options, exportResolution)
+            val bitmap = renderImage()
             ShareImageExporter.saveToDocument(application, Uri.parse(uri), bitmap)
             Toast.makeText(context, R.string.image_saved, Toast.LENGTH_SHORT).show()
             documentUri = null
@@ -194,7 +199,7 @@ internal fun AnniversaryShareScreen(
                                 exporting = true
                                 scope.launch {
                                     try {
-                                        val bitmap = renderShareExport(application, options, exportResolution)
+                                        val bitmap = renderImage()
                                         val intent = ShareImageExporter.shareIntent(application, bitmap)
                                         context.startActivity(Intent.createChooser(intent, null))
                                     } catch (error: CancellationException) {
@@ -231,7 +236,7 @@ internal fun AnniversaryShareScreen(
                                     exporting = true
                                     scope.launch {
                                         try {
-                                            val bitmap = renderShareExport(application, options, exportResolution)
+                                            val bitmap = renderImage()
                                             ShareImageExporter.saveToGallery(application, bitmap)
                                             Toast.makeText(context, R.string.image_saved, Toast.LENGTH_SHORT).show()
                                         } catch (error: CancellationException) {
@@ -267,7 +272,8 @@ internal fun AnniversaryShareScreen(
                 options = options,
                 loadingPhoto = loadingPhoto,
                 description = stringResource(if (editingStyle) R.string.style_preview else R.string.share_preview),
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).border(border, shape).clip(shape),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).onSizeChanged { previewSide = it.width }
+                    .border(border, shape).clip(shape),
             )
             if (!editingStyle) {
                 Text(

@@ -10,10 +10,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.hibihako.app.R
+import kotlin.math.roundToInt
 
 // 仅集中自定义尺寸。dp 为界面尺寸，sp 为字号和行高，Fraction 为占比。
 
@@ -114,23 +116,31 @@ internal val colorSwatchSize = 20.dp
 internal val wheelThumbRadius = colorSwatchSize / 2
 internal const val appIconBitmapSizePx = 512
 
-/* 以下是方块视图（Compact）、详情页及分享（Standard）。前五组的首项是 Standard 相对 Compact 的缩放系数。 */
+/* 以下是方块视图（Compact）、详情页及分享（Standard）。 */
 
 // 水平边距
 internal const val standardMarginScale = 1.35
 internal const val compactMarginFraction = 1.0 / 15
 
-// 标题和日期字号
-internal const val standardTextScale = 0.75
-internal val compactTitleFraction = baseTypography.eventNameStyle.fontSize.value / 180.0
-internal val compactDateFraction = baseTypography.eventDateStyle.fontSize.value / 180.0
-internal const val compactTitleHeightScale = 1.5f
-internal const val standardDirectionScale = 2f / 3f
+// 按当前字体缩放将字号转换为像素，预览和导出共用。
+internal data class CardFontSizes(val title: Float, val date: Float, val tag: Float, val direction: Int = 0) {
+    // Leave room for the countdown and gaps on narrow screens with large system fonts.
+    fun fitHeight(side: Float, measured: Float): CardFontSizes {
+        val available = side * (1f - panelMaxHeightFraction)
+        if (measured <= available) return this
+        val fit = available / measured
+        return CardFontSizes(title * fit, date * fit, tag * fit, (direction * fit).roundToInt())
+    }
+}
 
-// 标签。其中倒数后两项为共用系数，不缩放。
-internal const val standardTagScale = 0.65
-internal const val compactTagFraction = 11.0 / 180 // 按边长180换算
+internal fun Density.cardFontSizes(mode: CardMode) = when (mode) {
+    CardMode.Compact -> CardFontSizes(16.sp.toPx(), 12.sp.toPx(), 11.sp.toPx())
+    CardMode.Standard -> CardFontSizes(24.sp.toPx(), 18.sp.toPx(), 14.sp.toPx(), 16.sp.roundToPx())
+}
+
+// 标签
 internal const val compactTagPaddingFraction = 0.05
+internal const val standardTagPaddingFraction = 0.0325
 internal const val squareTagWidthFraction = 0.7f
 internal const val squareTagHeightScale = 2f
 

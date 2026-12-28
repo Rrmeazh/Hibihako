@@ -23,6 +23,7 @@ internal class AppCache(
 ) {
     companion object {
         const val shares = "shared_images"
+        const val updates = "updates"
         const val fonts = "fonts"
         const val restorePrefix = "restore-"
         private val mutex = Mutex()
@@ -76,7 +77,7 @@ internal class AppCache(
 
             children(cacheDir).forEach { file ->
                 val share = file.name == shares
-                val temporary = share || file.name == fonts || file.name.startsWith(restorePrefix)
+                val temporary = share || file.name == updates || file.name == fonts || file.name.startsWith(restorePrefix)
                 visit(file, if (share) CacheKind.Shares else CacheKind.Other, temporary)
             }
             if (!startup) {

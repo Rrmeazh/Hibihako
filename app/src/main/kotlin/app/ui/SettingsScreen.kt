@@ -102,7 +102,6 @@ import io.hibihako.app.data.ThemeMode
 import io.hibihako.app.data.UpdateResult
 import io.hibihako.app.data.exportResolutions
 import io.hibihako.app.data.hibihakoProjectUrl
-import io.hibihako.app.data.latestReleaseUrl
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -295,13 +294,13 @@ internal fun ThemeSettings(
             AppIcon(Modifier.size(appIconSize))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
         }
-        AppearanceChoice(
-            title = R.string.arrow_direction,
-            options = ArrowDirection.entries,
-            selected = appearance.futureArrow,
-            label = { stringResource(it.label) },
-            onChange = onFutureArrowChange,
-        )
+        SettingsToggle(
+            label = stringResource(R.string.arrow_direction),
+            checked = appearance.futureArrow == ArrowDirection.Left,
+            enabled = true,
+        ) { reversed ->
+            onFutureArrowChange(if (reversed) ArrowDirection.Left else ArrowDirection.Right)
+        }
     }
 }
 
@@ -454,12 +453,6 @@ private val EventOrder.label: Int
         EventOrder.EarliestFirst -> R.string.earliest_first
     }
 
-private val ArrowDirection.label: Int
-    @StringRes get() = when (this) {
-        ArrowDirection.Right -> R.string.arrow_future_right
-        ArrowDirection.Left -> R.string.arrow_future_left
-    }
-
 private val ThemeMode.label: Int
     @StringRes get() = when (this) {
         ThemeMode.System -> R.string.follow_system
@@ -492,11 +485,11 @@ internal fun Context.openLink(url: String) {
 internal fun UpdateAvailableDialog(
     tag: String,
     installedVersion: String,
+    onDownload: () -> Unit,
     onDismiss: () -> Unit,
     onDisable: (() -> Unit)? = null,
     onIgnore: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -533,7 +526,7 @@ internal fun UpdateAvailableDialog(
                 Button(
                     onClick = {
                         onDismiss()
-                        context.openLink(latestReleaseUrl)
+                        onDownload()
                     },
                     modifier = modifier,
                     contentPadding = padding,
@@ -572,12 +565,13 @@ internal fun AboutScreen(
     autoCheck: Boolean?,
     onAutoCheckChange: (Boolean) -> Unit,
     checkForUpdates: suspend () -> UpdateResult,
+    onDownload: (UpdateResult.Available) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
-    var availableTag by remember { mutableStateOf<String?>(null) }
+    var available by remember { mutableStateOf<UpdateResult.Available?>(null) }
 
     fun showToast(@StringRes message: Int) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -609,7 +603,7 @@ internal fun AboutScreen(
                 scope.launch {
                     try {
                         when (val result = checkForUpdates()) {
-                            is UpdateResult.Available -> availableTag = result.tag
+                            is UpdateResult.Available -> available = result
                             UpdateResult.UpToDate -> showToast(R.string.github_no_update)
                             UpdateResult.NoPublicRelease -> showToast(R.string.no_github_release)
                             UpdateResult.UnknownVersion -> showToast(R.string.unknown_release_version)
@@ -632,11 +626,12 @@ internal fun AboutScreen(
         ) { context.openLink(hibihakoProjectUrl) }
     }
 
-    availableTag?.let { tag ->
+    available?.let { release ->
         UpdateAvailableDialog(
-            tag = tag,
+            tag = release.tag,
             installedVersion = version,
-            onDismiss = { availableTag = null },
+            onDownload = { onDownload(release) },
+            onDismiss = { available = null },
         )
     }
 }

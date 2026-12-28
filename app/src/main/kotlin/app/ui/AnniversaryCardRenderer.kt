@@ -13,7 +13,7 @@ import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
-import android.text.style.RelativeSizeSpan
+import android.text.style.AbsoluteSizeSpan
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
@@ -22,12 +22,14 @@ import androidx.core.graphics.withSave
 import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.SquarePhotoCrop
 import java.io.IOException
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal data class CardOptions(
     val mode: CardMode,
+    val fonts: CardFontSizes,
     val typeface: Typeface?,
     val title: HighlightedText,
     val isToday: Boolean,
@@ -48,37 +50,37 @@ internal data class CardOptions(
     val description get() = listOfNotNull(title.text, countdown.text, date, tag, brandName).joinToString(" ")
 }
 
-internal suspend fun renderShareExport(context: Context, options: CardOptions, resolution: Int): Bitmap =
+internal suspend fun renderShareExport(context: Context, options: CardOptions, previewSide: Int, resolution: Int): Bitmap =
     withContext(Dispatchers.Default) {
         try {
             val photo = options.background.photo?.let { BackgroundPhoto.fullSize(context, it) }
             val bitmap = Bitmap.createBitmap(resolution, resolution, Bitmap.Config.ARGB_8888)
-            CardRenderer(context, options, resolution.toFloat(), photo = photo).draw(Canvas(bitmap))
+            // Lay out at the preview size, then draw directly into the full-resolution bitmap.
+            val scale = resolution.toFloat() / previewSide
+            val canvas = Canvas(bitmap).apply { scale(scale, scale) }
+            CardRenderer(context, options, previewSide.toFloat(), photo).draw(canvas)
             bitmap
         } catch (error: OutOfMemoryError) {
             throw IOException("Not enough memory to render this image", error)
         }
     }
 
-// Prepare text and paths once per card size. Only the export target needs a full-card bitmap.
+internal class CardMarquee(val text: StaticLayout, val top: Float)
+
 internal class CardRenderer(
     context: Context,
     private val card: CardOptions,
-    side: Float,
+    private val width: Float,
     private val photo: Bitmap? = card.background.photo?.preview,
 ) {
     private val compact = card.mode == CardMode.Compact
-    // Use the same coordinates for measurement at every size to preserve line breaks.
-    // Only the canvas transform depends on the physical side.
-    private val width = 1080f
-    private val scale = side / width
     private val center = width / 2
 
     // Round to Canvas precision only after scaling to avoid shifting glyph edges.
     private fun scaled(fraction: Double) = (width * fraction).toFloat()
 
     private val margin = scaled(card.mode.marginFraction)
-    private val contentWidth = width - 2 * margin
+    val contentWidth = width - 2 * margin
     private val foreground = card.background.foreground(Color(card.textColor))
     private val custom = card.background.isCustom
     private val textColor = foreground.toArgb()
@@ -90,43 +92,53 @@ internal class CardRenderer(
     }
     private val bounds = RectF(0f, 0f, width, width)
 
-    private val titleSize = scaled(card.mode.titleFraction)
-    private val title = run {
-        val titlePaint = card.textPaint(textColor, titleSize, medium = !compact)
+    private fun titleLayout(fonts: CardFontSizes): StaticLayout {
+        val titlePaint = card.textPaint(textColor, fonts.title, medium = !compact)
+        if (compact) return singleLine(card.title.value.replace('\n', ' ').replace('\r', ' '), titlePaint)
         val text = SpannableStringBuilder(card.title.text)
-        fun scaleLabel(start: Int, end: Int) {
+        fun sizeLabel(start: Int, end: Int) {
             if (start < end) {
-                text.setSpan(RelativeSizeSpan(standardDirectionScale), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                text.setSpan(AbsoluteSizeSpan(fonts.direction), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
-        scaleLabel(0, card.title.prefix.trimEnd().length)
-        scaleLabel(text.length - card.title.suffix.trimStart().length, text.length)
-        StaticLayout.Builder.obtain(text, 0, text.length, titlePaint, contentWidth.roundToInt())
+        sizeLabel(0, card.title.prefix.trimEnd().length)
+        sizeLabel(text.length - card.title.suffix.trimStart().length, text.length)
+        return StaticLayout.Builder.obtain(text, 0, text.length, titlePaint, contentWidth.roundToInt())
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setIncludePad(false)
-            .setMaxLines(if (compact) 1 else 3)
+            .setMaxLines(3)
             .setEllipsize(TextUtils.TruncateAt.END)
             .build()
     }
-    private val titleHeight = if (compact) {
-        maxOf(title.height.toFloat(), titleSize * compactTitleHeightScale)
-    } else title.height.toFloat()
-    private val dateSize = scaled(card.mode.dateFraction)
-    private val datePaint = card.textPaint(if (compact) card.dateColor else textColor, dateSize).apply {
-        val measured = measureText(card.date)
-        if (measured > contentWidth) textSize *= contentWidth / measured
+
+    private inner class TextRows(fonts: CardFontSizes) {
+        val title = titleLayout(fonts)
+        val date = singleLine(card.date, card.textPaint(if (compact) card.dateColor else textColor, fonts.date))
+        val dateScale = card.mode.dateScale(date.width, contentWidth)
+        val tagPaint = card.textPaint(card.tagColors.text.toArgb(), fonts.tag, medium = true)
+        val tagHeight = if (card.tag == null) 0f else fonts.tag * squareTagHeightScale
+        val iconSize = if (card.brandName == null) 0 else fonts.title.roundToInt()
+        val height = title.height + date.height * dateScale + tagHeight + iconSize
     }
-    private val dateBounds = Rect().also { datePaint.getTextBounds(card.date, 0, card.date.length, it) }
-    private val dateHeight = maxOf(dateSize, dateBounds.height().toFloat())
+
+    private val rows = TextRows(card.fonts).let { measured ->
+        val fonts = card.fonts.fitHeight(width, measured.height)
+        if (fonts == card.fonts) measured else TextRows(fonts)
+    }
     private val tagPadding = scaled(card.mode.tagPaddingFraction)
-    private val tagPaint = card.textPaint(card.tagColors.text.toArgb(), scaled(card.mode.tagFraction), medium = true)
     private val tag = card.tag?.let {
         val maxWidth = minOf(contentWidth - 2 * tagPadding, width * squareTagWidthFraction)
-        TextUtils.ellipsize(it, tagPaint, maxWidth, TextUtils.TruncateAt.END).toString()
+        TextUtils.ellipsize(it, rows.tagPaint, maxWidth, TextUtils.TruncateAt.END).toString()
     }
-    private val tagHeight = if (tag == null) 0f else tagPaint.textSize * squareTagHeightScale
-    private val iconSize = if (card.brandName == null) 0 else titleSize.roundToInt()
-    private val layout = AnniversaryCardLayout(card.mode, width, titleHeight, dateHeight, tagHeight, iconSize.toFloat())
+    private val layout = with(rows) {
+        AnniversaryCardLayout(card.mode, width, title.height.toFloat(), date.height * dateScale, tagHeight, iconSize.toFloat())
+    }
+    // Compose scrolls only the overflowing lines, leaving the rest of the card stationary.
+    val titleMarquee = rows.title.marqueeAt(layout.titleTop)
+    val dateMarquee = rows.date.marqueeAt(layout.dateTop)
+
+    private fun StaticLayout.marqueeAt(top: Float) =
+        if (card.mode.needsMarquee(width, contentWidth)) CardMarquee(this, top) else null
 
     private val panelWidth = if (card.countdownShape.rounded) contentWidth else width
     private val panel = card.countdownShape.path(panelWidth, layout.panelHeight).apply {
@@ -139,8 +151,9 @@ internal class CardRenderer(
         val size = baseSize * card.mode.countdownScale
         CountdownText(card, if (custom) textColor else card.panelTextColor, size.toFloat(), available, layout.panelHeight)
     }
-    private val tagHalfWidth = tagPaint.measureText(tag.orEmpty()) / 2 + tagPadding
+    private val tagHalfWidth = rows.tagPaint.measureText(tag.orEmpty()) / 2 + tagPadding
     private val drawBrand: (Canvas.() -> Unit)? = card.brandName?.let { label ->
+        val iconSize = rows.iconSize
         val brandPaint = card.textPaint(textColor, width * brandTextFraction, medium = true)
         val iconGap = brandPaint.textSize * brandIconGapScale
         val name = TextUtils.ellipsize(label, brandPaint, contentWidth - iconSize - iconGap, TextUtils.TruncateAt.END).toString()
@@ -160,34 +173,44 @@ internal class CardRenderer(
     }
 
     fun draw(canvas: Canvas) = canvas.withSave {
-        scale(scale, scale)
         clipRect(bounds)
         drawColor(card.background.color ?: card.surfaceColor)
         if (photo != null) {
             drawBitmap(photo, photoSource, bounds, paint)
             drawColor(0x8C000000.toInt())
         }
-        withSave {
-            translate(margin, layout.titleTop + (titleHeight - title.height) / 2)
-            title.draw(this)
+        if (titleMarquee == null) withSave {
+            translate(center - rows.title.width / 2f, layout.titleTop)
+            rows.title.draw(this)
         }
         paint.color = panelColor
         drawPath(panel, paint)
         countdown.draw(this, center, layout.panelTop + layout.panelHeight / 2)
-        val dateY = layout.dateTop + dateHeight / 2 - dateBounds.exactCenterY()
-        drawText(card.date, center - datePaint.measureText(card.date) / 2, dateY, datePaint)
+        if (dateMarquee == null) withSave {
+            translate(center - rows.date.width * rows.dateScale / 2f, layout.dateTop)
+            scale(rows.dateScale, rows.dateScale)
+            rows.date.draw(this)
+        }
         if (tag != null) {
             val tagTop = layout.tagTop
-            val radius = tagHeight / 2
+            val radius = rows.tagHeight / 2
             paint.color = card.tagColors.fill.toArgb()
             drawRoundRect(
-                center - tagHalfWidth, tagTop, center + tagHalfWidth, tagTop + tagHeight,
+                center - tagHalfWidth, tagTop, center + tagHalfWidth, tagTop + rows.tagHeight,
                 radius, radius, paint,
             )
-            drawCentered(tag, center, tagTop + radius, tagPaint)
+            drawCentered(tag, center, tagTop + radius, rows.tagPaint)
         }
         drawBrand?.invoke(this)
     }
+}
+
+private fun singleLine(text: String, paint: TextPaint): StaticLayout {
+    val width = ceil(Layout.getDesiredWidth(text, paint)).toInt().coerceAtLeast(1)
+    return StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+        .setIncludePad(false)
+        .setMaxLines(1)
+        .build()
 }
 
 private class CountdownText(card: CardOptions, color: Int, size: Float, width: Float, height: Float) {

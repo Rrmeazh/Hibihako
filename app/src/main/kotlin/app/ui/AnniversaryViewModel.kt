@@ -32,15 +32,18 @@ import io.hibihako.app.data.HomeView
 import io.hibihako.app.data.InvalidBackupException
 import io.hibihako.app.data.PreparedBackup
 import io.hibihako.app.data.ThemeMode
+import io.hibihako.app.data.UpdateDownload
 import io.hibihako.app.data.UpdateResult
 import io.hibihako.app.data.checkRelease
 import io.hibihako.app.data.defaultExportResolution
+import io.hibihako.app.data.downloadUpdate
 import io.hibihako.app.data.startupUpdate
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -152,7 +155,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty()
     }
     val updateSettings = preferences.updateSettings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    private val pendingUpdate = MutableStateFlow<String?>(null)
+    private val pendingUpdate = MutableStateFlow<UpdateResult.Available?>(null)
     val availableUpdate = pendingUpdate.asStateFlow()
 
     // Read the saved preference once per launch, never on screen changes or recomposition.
@@ -179,6 +182,22 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     suspend fun checkForUpdates(): UpdateResult {
         dismissUpdate()
         return checkRelease(installedVersion)
+    }
+
+    private var downloadJob: Job? = null
+    private val mutableDownload = MutableStateFlow<UpdateDownload?>(null)
+    val download = mutableDownload.asStateFlow()
+
+    fun startDownload(release: UpdateResult.Available) {
+        cancelDownload()
+        downloadJob = viewModelScope.launch {
+            downloadUpdate(getApplication(), release).collect { mutableDownload.value = it }
+        }
+    }
+
+    fun cancelDownload() {
+        downloadJob?.cancel()
+        mutableDownload.value = null
     }
 
     private val mutableEditStatus = MutableStateFlow(EditStatus.Idle)

@@ -224,6 +224,8 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             cardPage = null
         }
     }
+    UpdateDownloadDialog(viewModel.download, viewModel::startDownload, viewModel::cancelDownload)
+
     if (settingsPage == SettingsPage.Tags) {
         val tagEditStatus by viewModel.tagEditStatus.collectAsStateWithLifecycle()
         TagManagementScreen(
@@ -265,6 +267,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             autoCheck = updates?.enabled,
             onAutoCheckChange = viewModel::setAutoCheck,
             checkForUpdates = viewModel::checkForUpdates,
+            onDownload = viewModel::startDownload,
             onBack = { settingsPage = SettingsPage.Main },
         )
     } else if (settingsPage == SettingsPage.Main) {
@@ -372,12 +375,13 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             )
         } else if (editorDate == null && !showingSearch) {
             val update by viewModel.availableUpdate.collectAsStateWithLifecycle()
-            update?.let { tag ->
+            update?.let { release ->
                 UpdateAvailableDialog(
-                    tag = tag,
+                    tag = release.tag,
                     installedVersion = viewModel.installedVersion,
+                    onDownload = { viewModel.startDownload(release) },
                     onDisable = { viewModel.setAutoCheck(false) },
-                    onIgnore = { viewModel.ignoreUpdate(tag) },
+                    onIgnore = { viewModel.ignoreUpdate(release.tag) },
                     onDismiss = viewModel::dismissUpdate,
                 )
             }

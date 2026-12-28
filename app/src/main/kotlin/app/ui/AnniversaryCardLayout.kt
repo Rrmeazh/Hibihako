@@ -2,20 +2,20 @@ package io.hibihako.app.ui
 
 internal enum class CardMode(
     marginScale: Double = 1.0,
-    textScale: Double = 1.0,
-    tagScale: Double = 1.0,
+    val tagPaddingFraction: Double = compactTagPaddingFraction,
     val countdownScale: Double = 1.0,
     panelGapScale: Float = 1f,
 ) {
     Compact,
-    Standard(standardMarginScale, standardTextScale, standardTagScale, standardCountdownScale, standardPanelGapScale);
+    Standard(standardMarginScale, standardTagPaddingFraction, standardCountdownScale, standardPanelGapScale);
 
     val marginFraction = compactMarginFraction * marginScale
-    val titleFraction = compactTitleFraction * textScale
-    val dateFraction = compactDateFraction * textScale
-    val tagFraction = compactTagFraction * tagScale
-    val tagPaddingFraction = compactTagPaddingFraction * tagScale
     val panelGap = compactPanelGap * panelGapScale
+
+    fun needsMarquee(lineWidth: Int, available: Float) = this == Compact && lineWidth > available
+
+    fun dateScale(lineWidth: Int, available: Float) =
+        if (this == Standard && lineWidth > available) available / lineWidth else 1f
 }
 
 /** All dimensions use the same coordinate system as the measured text. */

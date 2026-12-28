@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
@@ -42,20 +43,9 @@ internal fun ThemeColorScreen(
 ) {
     val picker = rememberColorPicker(appearance.customColor)
     val wallpaperAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    SettingsLayout(
-        title = R.string.theme_color,
-        onBack = onBack,
-        bottomBar = {
-            AppearanceActions(enabled = true, canSave = picker.color != null, onCancel = onBack) {
-                picker.color?.let {
-                    onColorChange(it)
-                    onBack()
-                }
-            }
-        },
-    ) {
+    SettingsLayout(title = R.string.theme_color, onBack = onBack) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().imePadding(),
             verticalArrangement = Arrangement.spacedBy(spacingMedium),
         ) {
             val draft = appearance.copy(colorSource = ThemeColorSource.Custom, customColor = picker.shownColor)
@@ -69,6 +59,12 @@ internal fun ThemeColorScreen(
                 ExampleAnniversaryCard(today)
             }
             ColorPickerControls(picker)
+            AppearanceActions(enabled = true, canSave = picker.color != null, onCancel = onBack) {
+                picker.color?.let {
+                    onColorChange(it)
+                    onBack()
+                }
+            }
             HorizontalDivider()
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
