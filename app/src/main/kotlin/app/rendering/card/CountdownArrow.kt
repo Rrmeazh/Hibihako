@@ -1,6 +1,6 @@
 package io.hibihako.app.rendering.card
 
-import io.hibihako.app.data.ArrowDirection
+import io.hibihako.app.data.preferences.ArrowDirection
 
 internal fun countdownArrow(distance: Long, futureArrow: ArrowDirection): ArrowDirection? = when {
     distance == 0L -> null

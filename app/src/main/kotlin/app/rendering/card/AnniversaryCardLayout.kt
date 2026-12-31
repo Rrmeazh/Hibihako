@@ -1,35 +1,29 @@
 package io.hibihako.app.rendering.card
 
-import io.hibihako.app.ui.CardMode
-import io.hibihako.app.ui.brandBottomGaps
-import io.hibihako.app.ui.brandBottomGapsWithoutTag
-import io.hibihako.app.ui.panelHeightWeight
-import io.hibihako.app.ui.panelMaxHeightFraction
-import io.hibihako.app.ui.squareEdgeGaps
-
 /** All dimensions use the same coordinate system as the measured text. */
 internal class AnniversaryCardLayout(
-    mode: CardMode,
+    spacing: CardSpacing,
     side: Float,
     titleHeight: Float,
     dateHeight: Float,
     tagHeight: Float,
     brandHeight: Float,
 ) {
-    private val gapCount = 2 * squareEdgeGaps + 2 * mode.panelGap +
+    private val gapCount = 2 * spacing.edgeGaps + 2 * spacing.panelGap +
         (if (tagHeight > 0) 1 else 0) + (if (brandHeight > 0) 1 else 0)
     private val remaining = side - titleHeight - dateHeight - tagHeight - brandHeight
 
     val panelHeight = minOf(
-        side * panelMaxHeightFraction,
-        remaining * panelHeightWeight / (panelHeightWeight + gapCount),
+        side * spacing.panelMaxHeightFraction,
+        remaining * spacing.panelHeightWeight / (spacing.panelHeightWeight + gapCount),
     )
     private val gap = (remaining - panelHeight) / gapCount
-    val titleTop = squareEdgeGaps * gap
-    val panelTop = titleTop + titleHeight + mode.panelGap * gap
-    val dateTop = panelTop + panelHeight + mode.panelGap * gap
+    val titleTop = spacing.edgeGaps * gap
+    val panelTop = titleTop + titleHeight + spacing.panelGap * gap
+    val dateTop = panelTop + panelHeight + spacing.panelGap * gap
     val tagTop = dateTop + dateHeight + gap
 
     // Shift the brand towards the bottom, especially when the date is the only footer row.
-    val brandTop = side - brandHeight - gap * (if (tagHeight > 0) brandBottomGaps else brandBottomGapsWithoutTag)
+    private val bottomGaps = if (tagHeight > 0) spacing.brandBottomGaps else spacing.brandBottomGapsWithoutTag
+    val brandTop = side - brandHeight - gap * bottomGaps
 }

@@ -3,15 +3,20 @@ package io.hibihako.app.rendering.card
 import android.graphics.Bitmap
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.Color
-import io.hibihako.app.ui.CardFontSizes
-import io.hibihako.app.ui.CardMode
-import io.hibihako.app.ui.HighlightedText
-import io.hibihako.app.ui.state.AnniversaryBackground
+import io.hibihako.app.data.storage.BackgroundImage
+
+internal data class AnniversaryBackground(val color: Int? = null, val photo: BackgroundImage? = null) {
+    val isCustom: Boolean get() = color != null || photo != null
+}
+
+internal data class HighlightedText(val value: String, val prefix: String = "", val suffix: String = "") {
+    val text get() = prefix + value + suffix
+}
 
 internal data class TagColors(val fill: Color, val text: Color)
 
 internal data class CardOptions(
-    val mode: CardMode,
+    val dimensions: CardDimensions,
     val fonts: CardFontSizes,
     val typeface: Typeface?,
     val title: HighlightedText,

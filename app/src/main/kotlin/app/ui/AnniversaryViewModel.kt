@@ -1,55 +1,46 @@
 package io.hibihako.app.ui
 
 import android.app.Application
-import android.net.Uri
 import android.util.Log
 import android.widget.Toast
-import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.hibihako.app.R
-import io.hibihako.app.data.AnniversaryBackup
-import io.hibihako.app.data.AnniversaryDatabase
-import io.hibihako.app.data.AnniversaryRepository
-import io.hibihako.app.data.AnniversaryStyle
-import io.hibihako.app.data.AppCache
-import io.hibihako.app.data.AppFontStore
-import io.hibihako.app.data.AppFonts
-import io.hibihako.app.data.AppIconStore
-import io.hibihako.app.data.AppPreferences
-import io.hibihako.app.data.Appearance
-import io.hibihako.app.data.ArrowDirection
-import io.hibihako.app.data.BackgroundImage
-import io.hibihako.app.data.BackgroundPhoto
-import io.hibihako.app.data.BackgroundPhotoStore
-import io.hibihako.app.data.DuplicateTagNameException
-import io.hibihako.app.data.EventOrder
-import io.hibihako.app.data.FontSelection
-import io.hibihako.app.data.HistoryLanguage
-import io.hibihako.app.data.HistoryOnThisDay
-import io.hibihako.app.data.HistorySource
-import io.hibihako.app.data.HomeView
-import io.hibihako.app.data.InvalidBackupException
-import io.hibihako.app.data.StoredAnniversary
-import io.hibihako.app.data.ThemeMode
-import io.hibihako.app.data.UpdateDownload
-import io.hibihako.app.data.UpdateResult
-import io.hibihako.app.data.checkRelease
-import io.hibihako.app.data.defaultExportResolution
-import io.hibihako.app.data.downloadUpdate
-import io.hibihako.app.data.startupUpdate
-import io.hibihako.app.ui.state.AnniversaryBackground
-import io.hibihako.app.ui.state.BackupStatus
+import io.hibihako.app.data.backup.AnniversaryBackup
+import io.hibihako.app.data.database.AnniversaryDatabase
+import io.hibihako.app.data.database.AnniversaryRepository
+import io.hibihako.app.data.database.AnniversaryStyle
+import io.hibihako.app.data.database.DuplicateTagNameException
+import io.hibihako.app.data.database.StoredAnniversary
+import io.hibihako.app.data.history.HistoryLanguage
+import io.hibihako.app.data.history.HistoryOnThisDay
+import io.hibihako.app.data.history.HistorySource
+import io.hibihako.app.data.preferences.AppPreferences
+import io.hibihako.app.data.preferences.Appearance
+import io.hibihako.app.data.preferences.ArrowDirection
+import io.hibihako.app.data.preferences.EventOrder
+import io.hibihako.app.data.preferences.HomeView
+import io.hibihako.app.data.preferences.ThemeMode
+import io.hibihako.app.data.preferences.defaultExportResolution
+import io.hibihako.app.data.storage.AppCache
+import io.hibihako.app.data.storage.AppFontStore
+import io.hibihako.app.data.storage.AppFonts
+import io.hibihako.app.data.storage.AppIconStore
+import io.hibihako.app.data.storage.BackgroundImage
+import io.hibihako.app.data.storage.BackgroundPhoto
+import io.hibihako.app.data.storage.BackgroundPhotoStore
+import io.hibihako.app.data.storage.FontSelection
+import io.hibihako.app.rendering.card.AnniversaryBackground
+import io.hibihako.app.ui.state.BackupController
 import io.hibihako.app.ui.state.EditStatus
 import io.hibihako.app.ui.state.TagEditStatus
+import io.hibihako.app.ui.state.UpdateController
 import io.hibihako.app.ui.state.sortedByDate
 import io.hibihako.app.ui.state.toCardData
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,8 +48,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -72,7 +61,6 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     private val photos = BackgroundPhotoStore(application)
     private val preferences = AppPreferences(application)
     private val history = HistoryOnThisDay(application)
-    private val backup = AnniversaryBackup(application, repository, photos)
 
     private companion object {
         // Keep file references stable across cleanup, saves, backup and restore.
@@ -132,120 +120,13 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     val historySources = preferences.historySources.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val homeView = preferences.homeView.stateIn(viewModelScope, SharingStarted.Eagerly, HomeView.Grid)
 
-    val installedVersion by lazy {
-        application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty()
-    }
-    val updateSettings = preferences.updateSettings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    private val pendingUpdate = MutableStateFlow<UpdateResult.Available?>(null)
-    val availableUpdate = pendingUpdate.asStateFlow()
-
-    // Read the saved preference once per launch, never on screen changes or recomposition.
-    private val startupCheck = viewModelScope.launch {
-        val settings = updateSettings.filterNotNull().first()
-        pendingUpdate.value = withContext(Dispatchers.IO) { startupUpdate(settings, installedVersion) }
-    }
-
-    fun dismissUpdate() {
-        startupCheck.cancel()
-        pendingUpdate.value = null
-    }
-
-    fun setAutoCheck(enabled: Boolean) {
-        if (!enabled) dismissUpdate()
-        savePreference { preferences.setAutoCheck(enabled) }
-    }
-
-    fun ignoreUpdate(tag: String) {
-        dismissUpdate()
-        savePreference { preferences.ignoreUpdate(tag) }
-    }
-
-    suspend fun checkForUpdates(): UpdateResult {
-        dismissUpdate()
-        return checkRelease(installedVersion)
-    }
-
-    private var downloadJob: Job? = null
-    private val mutableDownload = MutableStateFlow<UpdateDownload?>(null)
-    val download = mutableDownload.asStateFlow()
-
-    fun startDownload(release: UpdateResult.Available) {
-        cancelDownload()
-        downloadJob = viewModelScope.launch {
-            downloadUpdate(getApplication(), release).collect { mutableDownload.value = it }
-        }
-    }
-
-    fun cancelDownload() {
-        downloadJob?.cancel()
-        mutableDownload.value = null
-    }
+    val updates = UpdateController(application, viewModelScope, preferences, ::savePreference)
+    val backups = BackupController(AnniversaryBackup(application, repository, photos), viewModelScope, dataMutex)
 
     private val mutableEditStatus = MutableStateFlow(EditStatus.Idle)
     val editStatus = mutableEditStatus.asStateFlow()
     private val mutableTagEditStatus = MutableStateFlow(TagEditStatus.Idle)
     val tagEditStatus = mutableTagEditStatus.asStateFlow()
-    private val mutableBackupStatus = MutableStateFlow<BackupStatus>(BackupStatus.Idle)
-    val backupStatus = mutableBackupStatus.asStateFlow()
-
-    fun exportBackup(uri: Uri) {
-        if (mutableBackupStatus.value != BackupStatus.Idle) return
-        runBackup(BackupStatus.Exporting, R.string.backup_export_failed) {
-            dataMutex.withLock { backup.export(uri) }
-            BackupStatus.Message(R.string.backup_exported)
-        }
-    }
-
-    fun readBackup(uri: Uri) {
-        if (mutableBackupStatus.value != BackupStatus.Idle) return
-        runBackup(BackupStatus.Reading, R.string.backup_read_failed) {
-            BackupStatus.Ready(backup.prepareRestore(uri))
-        }
-    }
-
-    fun confirmRestore() {
-        val prepared = (mutableBackupStatus.value as? BackupStatus.Ready)?.backup ?: return
-        runBackup(BackupStatus.Restoring, R.string.backup_restore_failed) {
-            try {
-                dataMutex.withLock { backup.restore(prepared) }
-                BackupStatus.Message(R.string.backup_restored, restored = true)
-            } finally {
-                withContext(NonCancellable + Dispatchers.IO) { prepared.discard() }
-            }
-        }
-    }
-
-    fun cancelRestore() {
-        val prepared = (mutableBackupStatus.value as? BackupStatus.Ready)?.backup ?: return
-        mutableBackupStatus.value = BackupStatus.Idle
-        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            withContext(NonCancellable + Dispatchers.IO) { prepared.discard() }
-        }
-    }
-
-    fun clearBackupMessage() {
-        if (mutableBackupStatus.value is BackupStatus.Message) mutableBackupStatus.value = BackupStatus.Idle
-    }
-
-    private fun runBackup(
-        status: BackupStatus,
-        @StringRes failure: Int,
-        action: suspend () -> BackupStatus,
-    ) {
-        mutableBackupStatus.value = status
-        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            mutableBackupStatus.value = try {
-                action()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: InvalidBackupException) {
-                BackupStatus.Message(R.string.backup_invalid)
-            } catch (error: Exception) {
-                Log.e("Hibihako", "Backup operation failed", error)
-                BackupStatus.Message(failure)
-            }
-        }
-    }
 
     fun saveTag(id: Long?, name: String) {
         changeTag { repository.saveTag(id, name.trim()) }
@@ -391,6 +272,6 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     }
 
     override fun onCleared() {
-        (mutableBackupStatus.value as? BackupStatus.Ready)?.backup?.discard()
+        backups.discardPendingRestore()
     }
 }

@@ -1,7 +1,7 @@
 package io.hibihako.app.ui.state
 
-import io.hibihako.app.data.EventOrder
-import io.hibihako.app.data.TagEntity
+import io.hibihako.app.data.database.TagEntity
+import io.hibihako.app.data.preferences.EventOrder
 import java.io.Serializable
 import java.time.YearMonth
 

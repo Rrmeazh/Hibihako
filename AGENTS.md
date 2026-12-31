@@ -8,8 +8,9 @@
 
 ## 界面
 
-- Kotlin 源码在 `app/src/main/kotlin/app/`，界面代码集中在 `ui/`。
-- 优先使用 Material 3 默认样式。配色集中在 `ui/HibihakoTheme.kt`，界面从 `MaterialTheme.colorScheme` 取色。自定义尺寸、间距、字号和比例集中在 `ui/LayoutDimensions.kt`，能推导的值直接计算。
+- Kotlin 源码在 `app/src/main/kotlin/app/`。`data/` 管理数据与存储，`platform/` 对接系统功能，`rendering/` 负责绘制，`ui/` 负责页面和交互。单元测试在 `app/src/test/kotlin/app/` 下按相同的包路径组织。
+- 页面按功能放在 `ui/screens/`，共享组件放在 `ui/components/`，共享状态放在 `ui/state/`。页面复用 `AppScaffold`、`AppTextField`、`AppTextButton` 和 `AppIconButton`。
+- 优先使用 Material 3 默认样式。配色集中在 `ui/theme/HibihakoTheme.kt`，界面从 `MaterialTheme.colorScheme` 取色。自定义尺寸、间距、字号和比例集中在 `ui/layout/LayoutDimensions.kt`，能推导的值直接计算。
 - 布局用 dp，字号和行高用 sp。优先复用 `MaterialTheme.typography`，根据实测文字和可用空间排版，含文字的行随内容增高。单行文字需要缩小时复用 `AutoSizeText`。
 - 首页用 `HomeLayout` 统一计算列数和侧边距。其他页面正文用 `Modifier.contentWidth()` 限宽并居中，左右预留 `contentHorizontalPadding`。
 - 通用间距用 `spacingExtraSmall` 到 `spacingExtraLarge`，由父容器用 `Arrangement.spacedBy()` 统一设置。`cardGap` 和 `contentHorizontalPadding` 参与首页列数计算，保持独立。
@@ -17,7 +18,7 @@
 - 固定圆角复用 `MaterialTheme.shapes`。日期选中区域用 `medium`，普通卡片和预览框用 `large`，详情卡片用 `extraLarge`。卡片显式指定形状，描边和裁剪共用同一形状。
 - 卡片、预览框和更新弹窗复用 `cardBorder()`，卡片内用分隔线区分子项。描边按钮用 `primaryButtonBorder()`，颜色圆点用 `ColorSwatch`。
 - 设置开关和分段控件复用 `SettingsToggle` 和 `SettingSegments`。外部链接统一用 `Context.openLink()`。
-- 方块、详情和分享共用 `AnniversaryCardLayout.kt` 和 `AnniversaryCardRenderer.kt`，按卡片边长缩放。预览与导出共用字体、图标和名称逻辑，预览边框不写入图片。
+- 方块、详情和分享共用 `rendering/card/` 下的 `AnniversaryCardLayout.kt` 和 `AnniversaryCardRenderer.kt`，按卡片边长缩放。界面将尺寸、配色、字体和本地化文字传给绘制层，绘制层保持独立于应用的 `ui/` 包和 Material 3。预览与导出共用字体、图标和名称逻辑，预览边框不写入图片。
 
 ## 多语言
 
@@ -35,13 +36,14 @@
 - JSON 备份与 Room 数据库独立管理版本。读取备份时跳过未知字段，缺失的可选字段用默认值。恢复前先校验并请用户确认，再用数据库事务替换记录。
 - 统计和清理缓存时，跳过使用中的临时文件、锁文件和符号链接，保留已保存的字体、图标、背景、设置和数据库。
 - 清理背景和字体时，只删除应用生成且确认无引用的文件，读取失败就跳过。核对和删除全程与保存、备份、恢复共用 `dataMutex`。
-- 仅当正式版本间的数据库结构变化时，在 `data/AnniversaryDatabase.kt` 递增版本号并编写、注册手动迁移。
+- 仅当正式版本间的数据库结构变化时，在 `data/database/AnniversaryDatabase.kt` 递增版本号并编写、注册手动迁移。
 
 ## 构建与验证
 
 使用 JDK 17 和 Android SDK Platform 35，兼容 Android 8.0（API 26）及以上。
 
 ```sh
+./gradlew --console=plain :app:testDebugUnitTest
 ./gradlew --console=plain :app:assembleDebug
 adb devices -l
 adb install -r app/build/outputs/apk/debug/app-debug.apk

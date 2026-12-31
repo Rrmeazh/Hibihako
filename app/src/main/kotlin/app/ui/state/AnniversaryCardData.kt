@@ -1,8 +1,7 @@
 package io.hibihako.app.ui.state
 
-import io.hibihako.app.data.AnniversaryStyle
-import io.hibihako.app.data.BackgroundImage
-import io.hibihako.app.data.StoredAnniversary
+import io.hibihako.app.data.database.AnniversaryStyle
+import io.hibihako.app.data.database.StoredAnniversary
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -23,7 +22,3 @@ internal data class AnniversaryCardData(
 internal fun StoredAnniversary.toCardData() = AnniversaryCardData(
     id, name, LocalDate.ofEpochDay(epochDay), tag, tagId, backgroundColor, hasBackgroundPhoto, note, style,
 )
-
-internal data class AnniversaryBackground(val color: Int? = null, val photo: BackgroundImage? = null) {
-    val isCustom: Boolean get() = color != null || photo != null
-}

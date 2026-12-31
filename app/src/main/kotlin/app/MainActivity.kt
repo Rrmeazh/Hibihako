@@ -12,10 +12,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.hibihako.app.ui.AnniversariesApp
 import io.hibihako.app.ui.AnniversaryViewModel
-import io.hibihako.app.ui.AppFontTheme
-import io.hibihako.app.ui.HibihakoTheme
-import io.hibihako.app.ui.LocalAppIcon
-import io.hibihako.app.ui.useDarkTheme
+import io.hibihako.app.ui.components.controls.LocalAppIcon
+import io.hibihako.app.ui.theme.AppFontTheme
+import io.hibihako.app.ui.theme.HibihakoTheme
+import io.hibihako.app.ui.theme.useDarkTheme
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -3,7 +3,7 @@ package io.hibihako.app.rendering.card
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import io.hibihako.app.data.BackgroundPhoto
+import io.hibihako.app.data.storage.BackgroundPhoto
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

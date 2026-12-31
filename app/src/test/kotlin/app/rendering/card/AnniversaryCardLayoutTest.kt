@@ -1,13 +1,5 @@
 package io.hibihako.app.rendering.card
 
-import io.hibihako.app.ui.CardMode
-import io.hibihako.app.ui.compactPanelGap
-import io.hibihako.app.ui.compactTagPaddingFraction
-import io.hibihako.app.ui.squareEdgeGaps
-import io.hibihako.app.ui.standardCountdownScale
-import io.hibihako.app.ui.standardMarginScale
-import io.hibihako.app.ui.standardPanelGapScale
-import io.hibihako.app.ui.standardTagPaddingFraction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,25 +20,32 @@ class AnniversaryCardLayoutTest {
     }
 
     @Test
-    fun eachModeKeepsItsOwnPaddingAndCountdownScale() {
-        val compact = CardMode.Compact
-        val standard = CardMode.Standard
-        assertEquals(standardMarginScale, standard.marginFraction / compact.marginFraction, 1e-9)
-        assertEquals(compactTagPaddingFraction, compact.tagPaddingFraction, 1e-9)
-        assertEquals(standardTagPaddingFraction, standard.tagPaddingFraction, 1e-9)
-        assertEquals(standardCountdownScale, standard.countdownScale / compact.countdownScale, 1e-9)
+    fun panelUsesTheSameGapAboveAndBelowWithOrWithoutFooterRows() {
+        for (gaps in listOf(1f, 2f)) {
+            val spacing = CardSpacing(
+                edgeGaps = 2f, panelGap = gaps, panelHeightWeight = 8f, panelMaxHeightFraction = 0.4f,
+                brandBottomGaps = 1.5f, brandBottomGapsWithoutTag = 1.25f,
+            )
+            for (tag in listOf(0f, 80f)) for (brand in listOf(0f, 72f)) {
+                val layout = AnniversaryCardLayout(spacing, 1080f, 120f, 54f, tag, brand)
+                val gap = layout.titleTop / spacing.edgeGaps
+                assertEquals(gap * gaps, layout.panelTop - layout.titleTop - 120f, 0.001f)
+                assertEquals(gap * gaps, layout.dateTop - layout.panelTop - layout.panelHeight, 0.001f)
+                val bottomGaps = if (tag > 0f) spacing.brandBottomGaps else spacing.brandBottomGapsWithoutTag
+                assertEquals(1080f - brand - gap * bottomGaps, layout.brandTop, 0.001f)
+            }
+        }
     }
 
     @Test
-    fun panelUsesTheSameGapAboveAndBelowWithOrWithoutFooterRows() {
-        for (mode in CardMode.entries) {
-            val gaps = if (mode == CardMode.Compact) compactPanelGap else compactPanelGap * standardPanelGapScale
-            for (tag in listOf(0f, 80f)) for (brand in listOf(0f, 72f)) {
-                val layout = AnniversaryCardLayout(mode, 1080f, 120f, 54f, tag, brand)
-                val gap = layout.titleTop / squareEdgeGaps
-                assertEquals(gap * gaps, layout.panelTop - layout.titleTop - 120f, 0.001f)
-                assertEquals(gap * gaps, layout.dateTop - layout.panelTop - layout.panelHeight, 0.001f)
-            }
-        }
+    fun cardFontsOnlyShrinkWhenMeasuredRowsCrowdTheCountdown() {
+        val fonts = CardFontSizes(24f, 18f, 14f, 16)
+        assertEquals(fonts, fonts.fitHeight(available = 192f, measured = 144f))
+        assertEquals(fonts, fonts.fitHeight(available = 264f, measured = 144f))
+        val large = CardFontSizes(32f, 24f, 22f)
+        val fitted = large.fitHeight(available = 78f, measured = 110f)
+        assertEquals(78f, 110f * fitted.title / large.title, 1e-4f)
+        assertEquals(fitted.title / large.title, fitted.date / large.date, 1e-6f)
+        assertEquals(fitted.title / large.title, fitted.tag / large.tag, 1e-6f)
     }
 }

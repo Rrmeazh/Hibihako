@@ -6,13 +6,16 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import io.hibihako.app.data.ArrowDirection
-import io.hibihako.app.ui.arrowHeightFraction
-import io.hibihako.app.ui.arrowMaxDepth
-import io.hibihako.app.ui.arrowWidthFraction
+import io.hibihako.app.data.preferences.ArrowDirection
 
-internal data class ListCountdownShape(private val arrow: ArrowDirection?) : Shape {
+internal data class ListCountdownShape(
+    private val arrow: ArrowDirection?,
+    private val maxDepth: Dp,
+    private val heightFraction: Float,
+    private val widthFraction: Float,
+) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val (width, height) = size
         val path = Path()
@@ -21,9 +24,9 @@ internal data class ListCountdownShape(private val arrow: ArrowDirection?) : Sha
         } else {
             // Keep the notch inside the text padding at large font scales.
             val depth = minOf(
-                height * arrowHeightFraction,
-                width * arrowWidthFraction,
-                with(density) { arrowMaxDepth.toPx() },
+                height * heightFraction,
+                width * widthFraction,
+                with(density) { maxDepth.toPx() },
             )
             val tip = if (arrow == ArrowDirection.Right) width else 0f
             val tail = width - tip

@@ -1,7 +1,7 @@
 package io.hibihako.app.ui.state
 
 import androidx.annotation.StringRes
-import io.hibihako.app.data.PreparedBackup
+import io.hibihako.app.data.backup.PreparedBackup
 
 internal enum class EditStatus { Idle, Working, Saved, Deleted, Failed }
 internal enum class TagEditStatus { Idle, Working, Completed, Duplicate, Failed }
