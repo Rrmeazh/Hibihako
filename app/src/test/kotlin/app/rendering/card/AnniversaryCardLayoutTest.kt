@@ -1,5 +1,13 @@
-package io.hibihako.app.ui
+package io.hibihako.app.rendering.card
 
+import io.hibihako.app.ui.CardMode
+import io.hibihako.app.ui.compactPanelGap
+import io.hibihako.app.ui.compactTagPaddingFraction
+import io.hibihako.app.ui.squareEdgeGaps
+import io.hibihako.app.ui.standardCountdownScale
+import io.hibihako.app.ui.standardMarginScale
+import io.hibihako.app.ui.standardPanelGapScale
+import io.hibihako.app.ui.standardTagPaddingFraction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

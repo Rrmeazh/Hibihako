@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
@@ -17,12 +18,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
 import io.hibihako.app.data.AppFontStore
 import io.hibihako.app.data.AppFonts
 import io.hibihako.app.data.FontSelection
+import io.hibihako.app.ui.components.AppCard
+import io.hibihako.app.ui.components.SettingsItem
+import io.hibihako.app.ui.components.SettingsToggle
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -101,7 +106,7 @@ internal fun FontSettingsScreen(
         onBack = onBack,
     ) { enabled ->
         AppFontTheme(preview.typeface) { ExampleAnniversaryCard(today) }
-        SettingsCard {
+        AppCard(Modifier.fillMaxWidth()) {
             Column {
                 fun chooseFont(fallback: Boolean) {
                     pickingFallback = fallback

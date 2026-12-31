@@ -1,4 +1,4 @@
-package io.hibihako.app.ui
+package io.hibihako.app.rendering.card
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -15,55 +15,33 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.AbsoluteSizeSpan
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import androidx.core.graphics.withSave
-import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.SquarePhotoCrop
-import java.io.IOException
+import io.hibihako.app.ui.CardFontSizes
+import io.hibihako.app.ui.CardMode
+import io.hibihako.app.ui.appIconCornerPercent
+import io.hibihako.app.ui.brandIconGapScale
+import io.hibihako.app.ui.brandTextFraction
+import io.hibihako.app.ui.countdownHeightFraction
+import io.hibihako.app.ui.countdownInsetFraction
+import io.hibihako.app.ui.countdownLabelScale
+import io.hibihako.app.ui.countdownSideFraction
+import io.hibihako.app.ui.forWeight
+import io.hibihako.app.ui.squareTagHeightScale
+import io.hibihako.app.ui.squareTagWidthFraction
+import io.hibihako.app.ui.state.AnniversaryBackground
 import kotlin.math.ceil
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
-internal data class CardOptions(
-    val mode: CardMode,
-    val fonts: CardFontSizes,
-    val typeface: Typeface?,
-    val title: HighlightedText,
-    val isToday: Boolean,
-    val countdownShape: CountdownShape,
-    val countdown: HighlightedText,
-    val date: String,
-    val tag: String?,
-    val brandName: String?,
-    val customIcon: Bitmap?,
-    val background: AnniversaryBackground,
-    val surfaceColor: Int,
-    val textColor: Int,
-    val dateColor: Int,
-    val tagColors: TagColors,
-    val panelColor: Int,
-    val panelTextColor: Int,
-) {
-    val description get() = listOfNotNull(title.text, countdown.text, date, tag, brandName).joinToString(" ")
+private fun AnniversaryBackground.foreground(default: Color): Color = when {
+    photo != null -> Color.White
+    color != null -> if (Color(color).luminance() > 0.179f) Color.Black else Color.White
+    else -> default
 }
-
-internal suspend fun renderShareExport(context: Context, options: CardOptions, previewSide: Int, resolution: Int): Bitmap =
-    withContext(Dispatchers.Default) {
-        try {
-            val photo = options.background.photo?.let { BackgroundPhoto.fullSize(context, it) }
-            val bitmap = Bitmap.createBitmap(resolution, resolution, Bitmap.Config.ARGB_8888)
-            // Lay out at the preview size, then draw directly into the full-resolution bitmap.
-            val scale = resolution.toFloat() / previewSide
-            val canvas = Canvas(bitmap).apply { scale(scale, scale) }
-            CardRenderer(context, options, previewSide.toFloat(), photo).draw(canvas)
-            bitmap
-        } catch (error: OutOfMemoryError) {
-            throw IOException("Not enough memory to render this image", error)
-        }
-    }
 
 internal class CardMarquee(val text: StaticLayout, val top: Float)
 

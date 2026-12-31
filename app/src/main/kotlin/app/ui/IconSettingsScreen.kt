@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
@@ -25,12 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.hibihako.app.R
@@ -38,6 +33,11 @@ import io.hibihako.app.data.AppShortcut
 import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.ShortcutState
 import io.hibihako.app.data.SquarePhotoCrop
+import io.hibihako.app.ui.components.AppCard
+import io.hibihako.app.ui.components.SettingControlRow
+import io.hibihako.app.ui.components.SettingTextField
+import io.hibihako.app.ui.components.SettingsItem
+import io.hibihako.app.ui.components.SettingsToggle
 import kotlinx.coroutines.CancellationException
 
 @Composable
@@ -114,7 +114,7 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
         onBack = onBack,
     ) { enabled ->
         AppIcon(Modifier.size(appIconSize * 4), custom = icon)
-        SettingsCard {
+        AppCard(Modifier.fillMaxWidth()) {
             Column {
                 SettingsItem(
                     label = stringResource(R.string.use_photo_background),
@@ -138,19 +138,12 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
                     val title = stringResource(R.string.shortcut_name)
                     val nameEnabled = enabled && !restoreShortcut
                     SettingControlRow(title, nameEnabled) {
-                        val colors = MaterialTheme.colorScheme
-                        BasicTextField(
+                        SettingTextField(
                             value = if (restoreShortcut) label else name,
                             onValueChange = { name = it },
-                            modifier = Modifier.fillMaxWidth(shortcutNameWidthFraction)
-                                .semantics { contentDescription = title },
+                            modifier = Modifier.fillMaxWidth(shortcutNameWidthFraction),
+                            label = title,
                             enabled = nameEnabled,
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                color = if (nameEnabled) colors.primary else colors.disabledContentColor,
-                                textAlign = TextAlign.End,
-                            ),
-                            cursorBrush = SolidColor(colors.primary),
                         )
                     }
                     if (restoreShortcut) {

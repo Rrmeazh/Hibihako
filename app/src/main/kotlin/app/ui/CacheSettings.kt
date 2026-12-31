@@ -2,17 +2,10 @@ package io.hibihako.app.ui
 
 import android.text.format.Formatter
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.progressSemantics
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MultiChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +25,9 @@ import io.hibihako.app.R
 import io.hibihako.app.data.AppCache
 import io.hibihako.app.data.CacheKind
 import io.hibihako.app.data.CacheUsage
+import io.hibihako.app.ui.components.AppButton
+import io.hibihako.app.ui.components.MultiChoiceSettingSegments
+import io.hibihako.app.ui.components.SettingsSection
 import kotlinx.coroutines.launch
 
 private val CacheKind.label get() = when (this) {
@@ -40,7 +36,6 @@ private val CacheKind.label get() = when (this) {
     CacheKind.Other -> R.string.cache_other
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CacheSettings(cache: AppCache) {
     val context = LocalContext.current
@@ -65,23 +60,18 @@ internal fun CacheSettings(cache: AppCache) {
         onToggle = { expanded = !expanded },
     ) {
         val colors = MaterialTheme.colorScheme
-        val targets = selected.filterTo(mutableSetOf()) { (sizes?.get(it) ?: 0L) > 0 }
-        MultiChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = spacingLarge)) {
-            CacheKind.entries.forEachIndexed { index, kind ->
-                val bytes = sizes?.get(kind) ?: 0L
-                SegmentedButton(
-                    checked = kind in targets,
-                    onCheckedChange = { selected = if (it) selected + kind else selected - kind },
-                    enabled = !clearing && bytes > 0,
-                    shape = SegmentedButtonDefaults.itemShape(index, CacheKind.entries.size),
-                    colors = selectionSegmentColors(),
-                    icon = {},
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        OptionLabel(kind.label)
-                        Text(size(bytes), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    }
-                }
+        fun bytes(kind: CacheKind) = sizes?.get(kind) ?: 0L
+        val targets = selected.filterTo(mutableSetOf()) { bytes(it) > 0 }
+        MultiChoiceSettingSegments(
+            options = CacheKind.entries,
+            selected = targets,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacingLarge),
+            enabled = { !clearing && bytes(it) > 0 },
+            onCheckedChange = { kind, checked -> selected = if (checked) selected + kind else selected - kind },
+        ) { kind ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                OptionLabel(kind.label)
+                Text(size(bytes(kind)), style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
         if (usage?.incomplete == true) {
@@ -92,11 +82,11 @@ internal fun CacheSettings(cache: AppCache) {
                 color = colors.onSurfaceVariant,
             )
         }
-        Button(
+        AppButton(
             modifier = Modifier.fillMaxWidth()
-                .padding(start = spacingLarge, top = spacingSmall, end = spacingLarge)
-                .then(if (clearing) Modifier.progressSemantics() else Modifier),
-            enabled = !clearing && targets.isNotEmpty(),
+                .padding(start = spacingLarge, top = spacingSmall, end = spacingLarge),
+            enabled = targets.isNotEmpty(),
+            loading = clearing,
             onClick = {
                 clearing = true
                 scope.launch {

@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,12 +46,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -84,32 +80,27 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.hibihako.app.R
-import io.hibihako.app.data.AnniversaryStyle
 import io.hibihako.app.data.AppFonts
 import io.hibihako.app.data.Appearance
 import io.hibihako.app.data.HistoryLanguage
 import io.hibihako.app.data.HomeView
 import io.hibihako.app.data.TagEntity
+import io.hibihako.app.rendering.card.ListCountdownShape
+import io.hibihako.app.rendering.card.countdownArrow
+import io.hibihako.app.ui.components.AppCard
+import io.hibihako.app.ui.components.AppIconButton
+import io.hibihako.app.ui.components.AppScaffold
+import io.hibihako.app.ui.components.AppTextButton
+import io.hibihako.app.ui.state.AnniversaryBackground
+import io.hibihako.app.ui.state.AnniversaryCardData
+import io.hibihako.app.ui.state.BackupStatus
+import io.hibihako.app.ui.state.CalendarSelection
+import io.hibihako.app.ui.state.EditStatus
+import io.hibihako.app.ui.state.activeTagFilter
+import io.hibihako.app.ui.state.filterAnniversaryCards
+import io.hibihako.app.ui.state.untaggedFilterId
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.flowOf
-
-internal data class AnniversaryCardData(
-    val id: Long,
-    val name: String,
-    val date: LocalDate,
-    val tag: String?,
-    val tagId: Long? = null,
-    val backgroundColor: Int? = null,
-    val hasBackgroundPhoto: Boolean = false,
-    val note: String = "",
-    val style: AnniversaryStyle = AnniversaryStyle(),
-) {
-    fun daysFrom(today: LocalDate): Long = ChronoUnit.DAYS.between(today, date)
-}
-
-// null selects all events. Stored tags have positive IDs.
-internal const val untaggedFilterId = 0L
 
 private enum class CardPage { Style, Share }
 
@@ -326,7 +317,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             homeTitle = appearance.homeTitle ?: stringResource(R.string.home_title),
             records = records.orEmpty(),
             tags = tags,
-            selectedTagId = selectedTagId?.takeIf { id -> id == untaggedFilterId || tags.any { it.id == id } },
+            selectedTagId = activeTagFilter(selectedTagId, tags),
             today = today,
             listState = if (showingSearch) searchListState else listState,
             homeView = homeView,
@@ -466,8 +457,7 @@ internal fun HomeScreen(
         focusManager.clearFocus()
         onOpen(id)
     }
-    Scaffold(
-        containerColor = colors.background,
+    AppScaffold(
         topBar = {
             BoxWithConstraints(Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets).homeBarWidth()) {
                 val tagMaxWidth = minOf(maxWidth, contentMaxWidth) * tagWidthFraction
@@ -492,7 +482,7 @@ internal fun HomeScreen(
                             tags, tagCounts, records.size, selectedTagId, onSelectTag,
                             modifier = Modifier.widthIn(max = tagMaxWidth),
                         )
-                        IconButton(onClick = {
+                        AppIconButton(onClick = {
                             if (showingSearch) {
                                 focusManager.clearFocus()
                                 keyboard?.hide()
@@ -581,18 +571,9 @@ internal fun HomeScreen(
     }
 }
 
-internal fun filterAnniversaryCards(
-    records: List<AnniversaryCardData>,
-    selectedTagId: Long?,
-    keyword: String,
-): List<AnniversaryCardData> = records.filter { record ->
-    (selectedTagId == null || (record.tagId ?: untaggedFilterId) == selectedTagId) &&
-        record.name.contains(keyword, ignoreCase = true)
-}
-
 @Composable
 private fun HomeActionButton(@StringRes label: Int, icon: Painter, onClick: (() -> Unit)?) {
-    IconButton(
+    AppIconButton(
         onClick = { onClick?.invoke() },
         enabled = onClick != null,
         modifier = Modifier.size(controlHeight),
@@ -680,7 +661,7 @@ private fun TagSelector(
     val all = stringResource(R.string.all_tags)
     val selected = tags.firstOrNull { it.id == selectedTagId }
     Box(modifier) {
-        TextButton(
+        AppTextButton(
             onClick = { expanded = true },
             contentPadding = PaddingValues(horizontal = spacingMedium, vertical = spacingExtraSmall),
         ) {
@@ -722,14 +703,9 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
     val dateStyle = type.eventDateStyle
     val labelStyle = type.labelMedium.copy(lineHeight = dateStyle.lineHeight)
     val distance = record.daysFrom(today)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        border = cardBorder(),
-    ) {
+    AppCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
         Column(
-            modifier = (if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
-                .padding(horizontal = spacingLarge, vertical = rowVerticalPadding),
+            modifier = Modifier.padding(horizontal = spacingLarge, vertical = rowVerticalPadding),
             verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
         ) {
             Row(
@@ -827,12 +803,7 @@ private fun AnniversaryTag(tag: String?, style: TextStyle) {
 
 @Composable
 private fun AnniversarySquare(record: AnniversaryCardData, today: LocalDate, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.aspectRatio(1f),
-        shape = MaterialTheme.shapes.large,
-        border = cardBorder(),
-    ) {
+    AppCard(onClick = onClick, modifier = Modifier.aspectRatio(1f)) {
         AnniversaryCardPreview(
             options = anniversaryCardOptions(record, today, mode = CardMode.Compact),
             modifier = Modifier.fillMaxSize(),

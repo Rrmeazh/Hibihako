@@ -15,17 +15,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
 import io.hibihako.app.data.TagEntity
+import io.hibihako.app.ui.components.AppCard
+import io.hibihako.app.ui.components.AppDialog
+import io.hibihako.app.ui.components.AppIconButton
+import io.hibihako.app.ui.components.AppScaffold
+import io.hibihako.app.ui.components.AppTextButton
+import io.hibihako.app.ui.components.AppTextField
+import io.hibihako.app.ui.state.AnniversaryCardData
+import io.hibihako.app.ui.state.TagEditStatus
 
 @Composable
 internal fun TagManagementScreen(
@@ -56,7 +56,6 @@ internal fun TagManagementScreen(
     var name by rememberSaveable { mutableStateOf("") }
     var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val editable = status != TagEditStatus.Working
-    val deleteColors = ButtonDefaults.textButtonColors(contentColor = colors.error)
 
     LaunchedEffect(status) {
         if (status == TagEditStatus.Completed) {
@@ -66,11 +65,10 @@ internal fun TagManagementScreen(
         }
     }
 
-    Scaffold(
-        containerColor = colors.background,
+    AppScaffold(
         topBar = {
             ContentTopBar(R.string.tag_management, onBack, backEnabled = editable) {
-                IconButton(
+                AppIconButton(
                     enabled = editable,
                     onClick = {
                         editingId = null
@@ -98,11 +96,7 @@ internal fun TagManagementScreen(
                 verticalArrangement = Arrangement.spacedBy(spacingMedium),
             ) {
                 items(tags, key = { it.id }) { tag ->
-                    Surface(
-                        modifier = Modifier.contentWidth(),
-                        shape = MaterialTheme.shapes.large,
-                        border = cardBorder(),
-                    ) {
+                    AppCard(modifier = Modifier.contentWidth()) {
                         Row(
                             modifier = Modifier.padding(
                                 start = spacingLarge, end = spacingExtraSmall,
@@ -121,7 +115,7 @@ internal fun TagManagementScreen(
                                     color = colors.onSurfaceVariant,
                                 )
                             }
-                            IconButton(
+                            AppIconButton(
                                 enabled = editable,
                                 onClick = {
                                     editingId = tag.id
@@ -132,9 +126,9 @@ internal fun TagManagementScreen(
                             ) {
                                 Icon(Icons.Default.Edit, stringResource(R.string.rename_tag))
                             }
-                            IconButton(
+                            AppIconButton(
                                 enabled = editable,
-                                colors = IconButtonDefaults.iconButtonColors(contentColor = colors.error),
+                                destructive = true,
                                 onClick = {
                                     onClearStatus()
                                     deletingId = tag.id
@@ -160,33 +154,31 @@ internal fun TagManagementScreen(
             showEditor = false
             onClearStatus()
         }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { if (editable) closeEditor() },
             title = { Text(stringResource(if (editingId == null) R.string.add_tag else R.string.rename_tag)) },
             text = {
-                OutlinedTextField(
+                AppTextField(
                     value = name,
                     onValueChange = {
                         name = it
                         if (status == TagEditStatus.Duplicate || status == TagEditStatus.Failed) onClearStatus()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    textStyle = MaterialTheme.typography.bodyLarge,
                     label = { Text(stringResource(R.string.tag_name)) },
                     enabled = editable,
-                    singleLine = true,
                     isError = error != null,
                     supportingText = error?.let { id -> { Text(stringResource(id)) } },
                 )
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     enabled = editable && normalized.isNotEmpty() && status != TagEditStatus.Duplicate,
                     onClick = { onSave(editingId, normalized) },
                 ) { Text(stringResource(R.string.save)) }
             },
             dismissButton = {
-                TextButton(onClick = closeEditor, enabled = editable) { Text(stringResource(R.string.cancel)) }
+                AppTextButton(onClick = closeEditor, enabled = editable) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -196,7 +188,7 @@ internal fun TagManagementScreen(
             deletingId = null
             onClearStatus()
         }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { if (editable) closeConfirmation() },
             title = { Text(stringResource(R.string.delete_tag)) },
             text = {
@@ -208,14 +200,14 @@ internal fun TagManagementScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     onClick = { onDelete(tag.id) },
                     enabled = editable,
-                    colors = deleteColors,
+                    destructive = true,
                 ) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = {
-                TextButton(onClick = closeConfirmation, enabled = editable) {
+                AppTextButton(onClick = closeConfirmation, enabled = editable) {
                     Text(stringResource(R.string.cancel))
                 }
             },

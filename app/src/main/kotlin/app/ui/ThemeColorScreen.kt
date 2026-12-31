@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import io.hibihako.app.R
 import io.hibihako.app.data.Appearance
 import io.hibihako.app.data.ThemeColorSource
+import io.hibihako.app.ui.components.AppOutlinedButton
 import java.time.LocalDate
 
 @Composable
@@ -66,10 +66,9 @@ internal fun ThemeColorScreen(
                 }
             }
             HorizontalDivider()
-            OutlinedButton(
+            AppOutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = wallpaperAvailable,
-                border = primaryButtonBorder(wallpaperAvailable),
                 onClick = {
                     onWallpaperColor()
                     onBack()

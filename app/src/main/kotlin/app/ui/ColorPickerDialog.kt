@@ -20,12 +20,9 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +51,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import io.hibihako.app.R
+import io.hibihako.app.ui.components.AppDialog
+import io.hibihako.app.ui.components.AppTextButton
+import io.hibihako.app.ui.components.AppTextField
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -106,7 +106,7 @@ internal fun ColorPickerDialog(
     extraControls: @Composable () -> Unit = {},
 ) {
     val picker = rememberColorPicker(initialColor)
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = {
@@ -119,12 +119,12 @@ internal fun ColorPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = picker.color != null, onClick = { picker.color?.let(onConfirm) }) {
+            AppTextButton(enabled = picker.color != null, onClick = { picker.color?.let(onConfirm) }) {
                 Text(stringResource(R.string.confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
 }
@@ -143,11 +143,10 @@ internal fun ColorPickerControls(picker: ColorPickerState) {
     val invalid = picker.hex.isNotBlank() && picker.color == null
     val shownColor = picker.shownColor
     Column(verticalArrangement = Arrangement.spacedBy(spacingMedium)) {
-        OutlinedTextField(
+        AppTextField(
             value = picker.hex,
             onValueChange = picker::setHexValue,
             modifier = Modifier.fillMaxWidth().showKeyboardOnTextTap(),
-            textStyle = MaterialTheme.typography.bodyLarge,
             label = { Text(stringResource(R.string.theme_color_hex)) },
             leadingIcon = { ColorSwatch(Color(shownColor)) },
             keyboardOptions = KeyboardOptions(
@@ -156,7 +155,6 @@ internal fun ColorPickerControls(picker: ColorPickerState) {
                 keyboardType = KeyboardType.Ascii,
                 imeAction = ImeAction.Done,
             ),
-            singleLine = true,
             isError = invalid,
             supportingText = if (invalid) {
                 { Text(stringResource(R.string.background_color_invalid)) }

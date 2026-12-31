@@ -9,11 +9,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +38,8 @@ import io.hibihako.app.data.BackgroundImage
 import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.LoadedBackgroundPhoto
 import io.hibihako.app.data.SquarePhotoCrop
+import io.hibihako.app.ui.components.AppDialog
+import io.hibihako.app.ui.components.AppTextButton
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 
@@ -75,7 +75,7 @@ internal fun BackgroundCropDialog(
     val photo = currentPhoto?.photo
     val bitmap = photo?.bitmap
     val previewLabel = stringResource(R.string.crop_background_preview)
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.crop_background)) },
         text = {
@@ -133,7 +133,7 @@ internal fun BackgroundCropDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 enabled = bitmap != null,
                 onClick = {
                     if (photo != null) {
@@ -152,7 +152,7 @@ internal fun BackgroundCropDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
 }

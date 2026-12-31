@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -25,9 +24,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.hibihako.app.R
 import io.hibihako.app.data.AnniversaryStyle
+import io.hibihako.app.rendering.card.CardMarquee
+import io.hibihako.app.rendering.card.CardOptions
+import io.hibihako.app.rendering.card.CardRenderer
+import io.hibihako.app.rendering.card.CountdownShape
+import io.hibihako.app.rendering.card.TagColors
+import io.hibihako.app.rendering.card.countdownArrow
+import io.hibihako.app.ui.state.AnniversaryBackground
+import io.hibihako.app.ui.state.AnniversaryCardData
 import java.time.LocalDate
-
-internal data class TagColors(val fill: Color, val text: Color)
 
 @Composable
 internal fun anniversaryTagColors(tag: String?): TagColors {

@@ -14,10 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +32,9 @@ import io.hibihako.app.R
 import io.hibihako.app.data.HistoryEvent
 import io.hibihako.app.data.HistoryLanguage
 import io.hibihako.app.data.HistorySource
+import io.hibihako.app.ui.components.AppCard
+import io.hibihako.app.ui.components.AppScaffold
+import io.hibihako.app.ui.components.AppTextButton
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 
@@ -71,8 +71,7 @@ internal fun HistoryOnThisDayScreen(
         }
     }
 
-    Scaffold(
-        containerColor = colors.background,
+    AppScaffold(
         topBar = { ContentTopBar(R.string.history_on_this_day, onBack) },
     ) { insets ->
         val current = result
@@ -91,7 +90,7 @@ internal fun HistoryOnThisDayScreen(
                         color = colors.error,
                         textAlign = TextAlign.Center,
                     )
-                    TextButton(onClick = {
+                    AppTextButton(onClick = {
                         result = null
                         retry++
                     }) { Text(stringResource(R.string.retry)) }
@@ -139,12 +138,12 @@ private fun HistoryList(
         item {
             Column(Modifier.contentWidth()) {
                 Text(date.format(dateFormatter()), style = type.titleMedium)
-                TextButton(
+                AppTextButton(
                     onClick = { context.openLink(sourceUrl) },
                     contentPadding = PaddingValues(0.dp),
                 ) { Text(stringResource(R.string.history_source_attribution, stringResource(source.label))) }
                 if (source == HistorySource.MuffinLabs || source == HistorySource.Byabbe) {
-                    TextButton(
+                    AppTextButton(
                         onClick = { context.openLink(wikiUrl) },
                         contentPadding = PaddingValues(0.dp),
                     ) {
@@ -159,11 +158,7 @@ private fun HistoryList(
             item { Text(stringResource(R.string.history_empty), Modifier.contentWidth(), color = colors.onSurfaceVariant) }
         }
         items(events) { event ->
-            Surface(
-                modifier = Modifier.contentWidth(),
-                shape = MaterialTheme.shapes.large,
-                border = cardBorder(),
-            ) {
+            AppCard(modifier = Modifier.contentWidth()) {
                 Column(
                     modifier = Modifier.padding(horizontal = spacingLarge, vertical = rowVerticalPadding),
                     verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),

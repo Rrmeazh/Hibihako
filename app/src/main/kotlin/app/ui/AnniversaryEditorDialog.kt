@@ -7,16 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +22,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
+import io.hibihako.app.ui.components.AppDialog
+import io.hibihako.app.ui.components.AppIconButton
+import io.hibihako.app.ui.components.AppTextButton
+import io.hibihako.app.ui.components.AppTextField
+import io.hibihako.app.ui.state.AnniversaryCardData
+import io.hibihako.app.ui.state.EditStatus
 import java.time.LocalDate
 
 @Composable
@@ -47,14 +48,13 @@ internal fun AnniversaryEditorDialog(
     var confirmingDeletion by rememberSaveable { mutableStateOf(false) }
     val tagName = tag.takeIf { it == record?.tag || it in tags } ?: tag.trim()
     val editable = editStatus == EditStatus.Idle || editStatus == EditStatus.Failed
-    val deleteColors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
 
     if (confirmingDeletion && record != null && onDelete != null) {
         val cancelDeletion = {
             confirmingDeletion = false
             onClearError()
         }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { if (editable) cancelDeletion() },
             title = { Text(stringResource(R.string.delete_anniversary)) },
             text = {
@@ -66,12 +66,12 @@ internal fun AnniversaryEditorDialog(
                 }
             },
             confirmButton = {
-                TextButton(onClick = onDelete, enabled = editable, colors = deleteColors) {
+                AppTextButton(onClick = onDelete, enabled = editable, destructive = true) {
                     Text(stringResource(R.string.delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = cancelDeletion, enabled = editable) {
+                AppTextButton(onClick = cancelDeletion, enabled = editable) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -83,27 +83,23 @@ internal fun AnniversaryEditorDialog(
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
         DateWheels(wheels, enabled = editable)
-        OutlinedTextField(
+        AppTextField(
             value = name,
             onValueChange = { name = it },
-            textStyle = MaterialTheme.typography.bodyLarge,
             label = { Text(stringResource(R.string.anniversary_name)) },
             modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
             enabled = editable,
         )
         Box {
-            OutlinedTextField(
+            AppTextField(
                 value = tag,
                 onValueChange = { tag = it },
-                textStyle = MaterialTheme.typography.bodyLarge,
                 label = { Text(stringResource(R.string.anniversary_tag)) },
                 placeholder = { Text(tagLabel(null)) },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
                 enabled = editable,
                 trailingIcon = {
-                    IconButton(
+                    AppIconButton(
                         onClick = {
                             focusManager.clearFocus()
                             keyboardController?.hide()
@@ -136,22 +132,22 @@ internal fun AnniversaryEditorDialog(
         ) {
             val actionModifier = Modifier.weight(1f)
             if (onDelete != null) {
-                TextButton(
+                AppTextButton(
                     modifier = actionModifier,
                     onClick = {
                         onClearError()
                         confirmingDeletion = true
                     },
                     enabled = editable,
-                    colors = deleteColors,
+                    destructive = true,
                 ) {
                     Text(stringResource(R.string.delete))
                 }
             }
-            TextButton(modifier = actionModifier, onClick = onDismiss, enabled = editable) {
+            AppTextButton(modifier = actionModifier, onClick = onDismiss, enabled = editable) {
                 Text(stringResource(R.string.cancel))
             }
-            TextButton(
+            AppTextButton(
                 modifier = actionModifier,
                 enabled = editable && selectedDate != null && name.isNotBlank(),
                 onClick = {
@@ -170,7 +166,7 @@ internal fun AnniversaryEditorDialog(
             actions()
         }
     } else {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { if (editable) onDismiss() },
             title = { Text(stringResource(R.string.edit_anniversary)) },
             text = {

@@ -21,11 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +47,16 @@ import io.hibihako.app.data.BackgroundImage
 import io.hibihako.app.data.BackgroundPhoto
 import io.hibihako.app.data.ShareImageExporter
 import io.hibihako.app.data.SquarePhotoCrop
+import io.hibihako.app.rendering.card.renderShareExport
+import io.hibihako.app.ui.components.AppButton
+import io.hibihako.app.ui.components.AppCard
+import io.hibihako.app.ui.components.AppOutlinedButton
+import io.hibihako.app.ui.components.AppScaffold
+import io.hibihako.app.ui.components.SettingControlRow
+import io.hibihako.app.ui.components.SettingSegments
+import io.hibihako.app.ui.components.SettingsToggle
+import io.hibihako.app.ui.state.AnniversaryBackground
+import io.hibihako.app.ui.state.AnniversaryCardData
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -166,8 +173,7 @@ internal fun AnniversaryShareScreen(
         }
     }
 
-    Scaffold(
-        containerColor = colors.background,
+    AppScaffold(
         topBar = {
             ContentTopBar(
                 title = if (editingStyle) R.string.change_style else R.string.share_image,
@@ -187,14 +193,13 @@ internal fun AnniversaryShareScreen(
                         horizontalArrangement = Arrangement.spacedBy(spacingMedium),
                     ) {
                         val canCancelOrShare = !busy && (editingStyle || ready)
-                        OutlinedButton(
+                        AppOutlinedButton(
                             modifier = Modifier.weight(1f),
                             enabled = canCancelOrShare,
-                            border = primaryButtonBorder(canCancelOrShare),
                             onClick = {
                                 if (editingStyle) {
                                     onBack()
-                                    return@OutlinedButton
+                                    return@AppOutlinedButton
                                 }
                                 exporting = true
                                 scope.launch {
@@ -213,7 +218,7 @@ internal fun AnniversaryShareScreen(
                                 }
                             },
                         ) { Text(stringResource(if (editingStyle) R.string.cancel else R.string.share)) }
-                        Button(
+                        AppButton(
                             modifier = Modifier.weight(1f),
                             enabled = ready && !busy,
                             onClick = {
@@ -267,13 +272,12 @@ internal fun AnniversaryShareScreen(
             verticalArrangement = Arrangement.spacedBy(spacingMedium, Alignment.CenterVertically),
         ) {
             val shape = MaterialTheme.shapes.large
-            val border = cardBorder()
             AnniversaryCardPreview(
                 options = options,
                 loadingPhoto = loadingPhoto,
                 description = stringResource(if (editingStyle) R.string.style_preview else R.string.share_preview),
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f).onSizeChanged { previewSide = it.width }
-                    .border(border, shape).clip(shape),
+                    .border(cardBorder(), shape).clip(shape),
             )
             if (!editingStyle) {
                 Text(
@@ -288,10 +292,7 @@ internal fun AnniversaryShareScreen(
                     color = if (invalidPhoto) colors.error else colors.onSurfaceVariant,
                 )
             }
-            Surface(
-                shape = shape,
-                border = border,
-            ) {
+            AppCard(shape = shape) {
                 Column {
                     BackgroundActions(
                         enabled = !busy,
@@ -375,11 +376,10 @@ private fun BackgroundActions(
                 // Take the gap from the inner edges while keeping both labels centered on their columns.
                 val start = if (isPhoto) spacingSmall / 2 else 0.dp
                 val end = if (isPhoto) 0.dp else spacingSmall / 2
-                OutlinedButton(
+                AppOutlinedButton(
                     onClick = if (isPhoto) onPhoto else onColor,
                     modifier = Modifier.weight(1f).padding(start = start, end = end),
                     enabled = enabled,
-                    border = primaryButtonBorder(enabled),
                     contentPadding = PaddingValues(
                         start = spacingMedium - start,
                         end = spacingMedium - end,

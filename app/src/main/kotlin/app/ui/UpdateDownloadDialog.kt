@@ -3,17 +3,11 @@ package io.hibihako.app.ui
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +24,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.hibihako.app.R
 import io.hibihako.app.data.UpdateDownload
 import io.hibihako.app.data.UpdateResult
+import io.hibihako.app.ui.components.AppButton
+import io.hibihako.app.ui.components.AppDialog
+import io.hibihako.app.ui.components.AppTextButton
 import java.io.File
 import kotlinx.coroutines.flow.StateFlow
 
@@ -46,10 +43,9 @@ internal fun UpdateDownloadDialog(
         is UpdateDownload.Failed -> if (state.invalid) R.string.update_invalid else R.string.download_failed
         is UpdateDownload.Ready -> R.string.update_ready
     }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onCancel,
-        modifier = Modifier.border(cardBorder(), AlertDialogDefaults.shape),
-        containerColor = MaterialTheme.colorScheme.surface,
+        outlined = true,
         title = { Text(stringResource(title)) },
         text = {
             when (state) {
@@ -62,19 +58,19 @@ internal fun UpdateDownloadDialog(
                         Text(stringResource(R.string.download_percent, percent))
                     }
                 }
-                is UpdateDownload.Failed -> TextButton(onClick = {
+                is UpdateDownload.Failed -> AppTextButton(onClick = {
                     context.openLink(state.release.pageUrl)
                 }) { Text(stringResource(R.string.open_release)) }
                 is UpdateDownload.Ready -> Text(stringResource(R.string.install_update_hint))
             }
         },
         dismissButton = {
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+            AppTextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
         },
         confirmButton = {
             when (state) {
                 is UpdateDownload.Progress -> Unit
-                is UpdateDownload.Failed -> Button(onClick = { onRetry(state.release) }) {
+                is UpdateDownload.Failed -> AppButton(onClick = { onRetry(state.release) }) {
                     Text(stringResource(R.string.retry))
                 }
                 is UpdateDownload.Ready -> InstallUpdateButton(state.apk)
@@ -112,7 +108,7 @@ private fun InstallUpdateButton(apk: File) {
         }
         onPauseOrDispose {}
     }
-    Button(onClick = ::openInstaller) {
+    AppButton(onClick = ::openInstaller) {
         Text(stringResource(if (allowed) R.string.install_update else R.string.allow_install))
     }
 }

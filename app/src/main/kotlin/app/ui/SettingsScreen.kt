@@ -9,56 +9,31 @@ import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,12 +55,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.os.LocaleListCompat
@@ -102,6 +73,17 @@ import io.hibihako.app.data.ThemeMode
 import io.hibihako.app.data.UpdateResult
 import io.hibihako.app.data.exportResolutions
 import io.hibihako.app.data.hibihakoProjectUrl
+import io.hibihako.app.ui.components.AppButton
+import io.hibihako.app.ui.components.AppCard
+import io.hibihako.app.ui.components.AppDialog
+import io.hibihako.app.ui.components.AppOutlinedButton
+import io.hibihako.app.ui.components.AppScaffold
+import io.hibihako.app.ui.components.AppTextButton
+import io.hibihako.app.ui.components.AppTextField
+import io.hibihako.app.ui.components.SettingsItem
+import io.hibihako.app.ui.components.SettingsSection
+import io.hibihako.app.ui.components.SettingsToggle
+import io.hibihako.app.ui.state.AnniversaryCardData
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -318,29 +300,27 @@ private fun HomeTitleSetting(title: String?, onSave: (String) -> Unit) {
         mutableStateOf(TextFieldValue(current, selection = TextRange(current.length)))
     }
     val focus = remember { FocusRequester() }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = { editing = false },
         title = { Text(label) },
         text = {
-            OutlinedTextField(
+            AppTextField(
                 value = name,
                 onValueChange = { name = it.copy(text = it.text.replace('\n', ' ').replace('\r', ' ')) },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                textStyle = MaterialTheme.typography.bodyLarge,
-                singleLine = true,
                 placeholder = { Text(default) },
                 supportingText = { Text(stringResource(R.string.home_title_hint, default)) },
             )
             LaunchedEffect(Unit) { focus.requestFocus() }
         },
         confirmButton = {
-            TextButton(onClick = {
+            AppTextButton(onClick = {
                 if (name.text != current) onSave(name.text)
                 editing = false
             }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
-            TextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) }
+            AppTextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) }
         },
     )
 }
@@ -374,31 +354,6 @@ private fun <T> AppearanceChoice(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun SettingSegments(
-    labels: List<Int>,
-    selected: Int,
-    modifier: Modifier,
-    enabled: Boolean = true,
-    onSelect: (Int) -> Unit,
-) {
-    SingleChoiceSegmentedButtonRow(modifier) {
-        labels.forEachIndexed { index, label ->
-            SegmentedButton(
-                selected = selected == index,
-                onClick = { onSelect(index) },
-                enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(index, labels.size),
-                colors = selectionSegmentColors(),
-                icon = {},
-            ) {
-                OptionLabel(label)
-            }
-        }
-    }
-}
-
 @Composable
 internal fun ExampleAnniversaryCard(today: LocalDate) {
     val example = AnniversaryCardData(
@@ -408,43 +363,6 @@ internal fun ExampleAnniversaryCard(today: LocalDate) {
         tag = stringResource(R.string.theme_preview_tag),
     )
     AnniversaryCard(example, today)
-}
-
-@Composable
-internal fun SettingsSection(
-    @StringRes label: Int,
-    leadingIcon: Painter,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    toggleEnabled: Boolean = true,
-    selectedValue: String? = null,
-    contentIndent: Dp = actionIconSize + spacingMedium,
-    content: @Composable () -> Unit,
-) {
-    val description = stringResource(if (expanded) R.string.settings_expanded else R.string.settings_collapsed)
-    SettingsCard {
-        Column {
-            SettingsItem(
-                label = stringResource(label),
-                enabled = toggleEnabled,
-                selectedValue = selectedValue,
-                onClick = onToggle,
-                modifier = Modifier.semantics { stateDescription = description },
-                leadingIcon = leadingIcon,
-                singleLineLabel = true,
-            ) {
-                Icon(
-                    if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                    contentDescription = null,
-                )
-            }
-            AnimatedVisibility(visible = expanded) {
-                Column(Modifier.fillMaxWidth().padding(start = contentIndent, bottom = spacingSmall)) {
-                    content()
-                }
-            }
-        }
-    }
 }
 
 private val EventOrder.label: Int
@@ -491,10 +409,9 @@ internal fun UpdateAvailableDialog(
     onIgnore: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.border(cardBorder(), AlertDialogDefaults.shape),
-        containerColor = colors.surface,
+        outlined = true,
         title = { Text(stringResource(R.string.update_available), modifier = Modifier.fillMaxWidth()) },
         text = {
             Row(
@@ -520,10 +437,9 @@ internal fun UpdateAvailableDialog(
         },
         confirmButton = {
             val padding = PaddingValues(horizontal = spacingSmall)
-            val border = primaryButtonBorder()
             @Composable
             fun DownloadButton(modifier: Modifier) {
-                Button(
+                AppButton(
                     onClick = {
                         onDismiss()
                         onDownload()
@@ -536,7 +452,7 @@ internal fun UpdateAvailableDialog(
             if (onDisable == null || onIgnore == null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = spacing) {
                     val capsule = Modifier.weight(1f).height(controlHeight)
-                    OutlinedButton(onClick = onDismiss, modifier = capsule, border = border, contentPadding = padding) {
+                    AppOutlinedButton(onClick = onDismiss, modifier = capsule, contentPadding = padding) {
                         OptionLabel(R.string.cancel)
                     }
                     DownloadButton(capsule)
@@ -546,10 +462,10 @@ internal fun UpdateAvailableDialog(
                     DownloadButton(Modifier.fillMaxWidth().height(controlHeight))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = spacing) {
                         val capsule = Modifier.weight(1f).height(controlHeight)
-                        OutlinedButton(onClick = onDisable, modifier = capsule, border = border, contentPadding = padding) {
+                        AppOutlinedButton(onClick = onDisable, modifier = capsule, contentPadding = padding) {
                             OptionLabel(R.string.disable_update_reminders)
                         }
-                        OutlinedButton(onClick = onIgnore, modifier = capsule, border = border, contentPadding = padding) {
+                        AppOutlinedButton(onClick = onIgnore, modifier = capsule, contentPadding = padding) {
                             OptionLabel(R.string.ignore_update)
                         }
                     }
@@ -585,7 +501,7 @@ internal fun AboutScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
         )
-        SettingsCard {
+        AppCard(Modifier.fillMaxWidth()) {
             SettingsToggle(
                 label = stringResource(R.string.auto_check_updates),
                 checked = autoCheck == true,
@@ -644,9 +560,7 @@ internal fun SettingsLayout(
     bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Scaffold(
-        containerColor = colors.background,
+    AppScaffold(
         bottomBar = { bottomBar?.invoke() },
         topBar = { ContentTopBar(title, onBack, backEnabled) },
     ) { insets ->
@@ -674,7 +588,7 @@ private fun <T> SettingsChoices(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = {
@@ -701,7 +615,7 @@ private fun <T> SettingsChoices(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
 }
@@ -722,7 +636,7 @@ private fun SettingRow(
     selectedValue: String? = null,
     trailing: @Composable () -> Unit = {},
 ) {
-    SettingsCard {
+    AppCard(Modifier.fillMaxWidth()) {
         SettingsItem(
             label = label,
             enabled = enabled,
@@ -732,135 +646,5 @@ private fun SettingRow(
             selectedValue = selectedValue,
             trailing = trailing,
         )
-    }
-}
-
-@Composable
-internal fun SettingsCard(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        border = cardBorder(),
-        content = content,
-    )
-}
-
-@Composable
-private fun SettingLeadingIcon(icon: Painter?, enabled: Boolean) {
-    if (icon == null) return
-    val colors = MaterialTheme.colorScheme
-    Icon(
-        painter = icon,
-        contentDescription = null,
-        modifier = Modifier.size(actionIconSize),
-        tint = if (enabled) colors.onSurfaceVariant else colors.disabledContentColor,
-    )
-}
-
-@Composable
-internal fun SettingsItem(
-    label: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    leadingIcon: Painter? = null,
-    singleLineLabel: Boolean = false,
-    selectedValue: String? = null,
-    swatch: Color? = null,
-    trailing: @Composable () -> Unit = {},
-) {
-    val colors = MaterialTheme.colorScheme
-    val labelColor = if (enabled) colors.onSurface else colors.disabledContentColor
-    Row(
-        modifier = modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(spacingLarge),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacingMedium),
-    ) {
-        SettingLeadingIcon(leadingIcon, enabled)
-        if (selectedValue == null) {
-            SettingsItemLabel(label, labelColor, Modifier.weight(1f), singleLineLabel)
-        } else {
-            BoxWithConstraints(Modifier.weight(1f)) {
-                val labelMaxWidth = maxWidth * settingsLabelWidthFraction
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacingMedium),
-                ) {
-                    SettingsItemLabel(label, labelColor, Modifier.widthIn(max = labelMaxWidth), singleLine = true)
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(spacingSmall, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (swatch != null) ColorSwatch(swatch)
-                        Text(
-                            selectedValue,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                            color = if (enabled) colors.primary else colors.disabledContentColor,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-            }
-        }
-        CompositionLocalProvider(LocalContentColor provides labelColor, content = trailing)
-    }
-}
-
-@Composable
-private fun SettingsItemLabel(label: String, color: Color, modifier: Modifier, singleLine: Boolean) {
-    Text(
-        label,
-        modifier = modifier,
-        color = color,
-        style = MaterialTheme.typography.bodyLarge,
-        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-@Composable
-internal fun SettingsToggle(
-    label: String,
-    checked: Boolean,
-    enabled: Boolean,
-    leadingIcon: Painter? = null,
-    onChange: (Boolean) -> Unit,
-) {
-    SettingControlRow(
-        label,
-        enabled,
-        Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-        leadingIcon = leadingIcon,
-    ) {
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
-    }
-}
-
-@Composable
-internal fun SettingControlRow(
-    label: String,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    leadingIcon: Painter? = null,
-    control: @Composable () -> Unit,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = OutlinedTextFieldDefaults.MinHeight)
-            .padding(horizontal = spacingLarge),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (leadingIcon == null) spacingSmall else spacingMedium),
-    ) {
-        SettingLeadingIcon(leadingIcon, enabled)
-        Text(
-            label,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) LocalContentColor.current else MaterialTheme.colorScheme.disabledContentColor,
-        )
-        control()
     }
 }

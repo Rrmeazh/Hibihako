@@ -17,12 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -46,10 +43,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import io.hibihako.app.R
-import kotlinx.coroutines.launch
+import io.hibihako.app.ui.components.AppDialog
+import io.hibihako.app.ui.components.AppOutlinedButton
+import io.hibihako.app.ui.components.AppTextButton
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 private val DefaultDateWheelYears = 1900..2100
 private const val LoopItemCount = 1_000_001
@@ -81,7 +81,7 @@ internal fun DateField(
     val value = date.format(dateFormatter())
     val description = stringResource(R.string.date_field_description, fieldName, value)
     var choosingDate by rememberSaveable { mutableStateOf(false) }
-    OutlinedButton(
+    AppOutlinedButton(
         onClick = {
             focusManager.clearFocus()
             keyboard?.hide()
@@ -112,19 +112,19 @@ internal fun DateField(
 @Composable
 private fun DateSelectionDialog(date: LocalDate, onSelect: (LocalDate) -> Unit, onDismiss: () -> Unit) {
     val wheels = rememberDateWheelState(date)
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_anniversary_date)) },
         text = { DateWheels(wheels, Modifier.verticalScrollWithScrollbar(inOuterPadding = true)) },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 enabled = wheels.selectedDate != null,
                 onClick = { wheels.selectedDate?.let(onSelect) },
             ) {
                 Text(stringResource(R.string.confirm))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

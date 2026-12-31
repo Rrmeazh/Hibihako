@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +20,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
+import io.hibihako.app.ui.components.AppDialog
+import io.hibihako.app.ui.components.AppOutlinedButton
+import io.hibihako.app.ui.components.AppTextButton
+import io.hibihako.app.ui.components.SettingsSection
+import io.hibihako.app.ui.state.BackupStatus
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -65,20 +67,17 @@ internal fun BackupSettings(
             horizontalArrangement = Arrangement.spacedBy(spacingMedium),
         ) {
             val button = Modifier.weight(1f)
-            val border = primaryButtonBorder(enabled)
-            OutlinedButton(
+            AppOutlinedButton(
                 modifier = button,
                 enabled = enabled,
-                border = border,
                 onClick = {
                     val timestamp = LocalDateTime.now().format(backupTimestampFormatter)
                     createDocument.launch("Hibihako-$timestamp.json")
                 },
             ) { OptionLabel(R.string.create_backup) }
-            OutlinedButton(
+            AppOutlinedButton(
                 modifier = button,
                 enabled = enabled,
-                border = border,
                 onClick = { openDocument.launch(arrayOf("*/*")) },
             ) { OptionLabel(R.string.restore_backup) }
         }
@@ -92,7 +91,7 @@ internal fun BackupSettings(
     }
 
     if (status is BackupStatus.Ready) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = onCancelRestore,
             title = { Text(stringResource(R.string.restore_backup)) },
             text = {
@@ -106,10 +105,10 @@ internal fun BackupSettings(
                 )
             },
             confirmButton = {
-                TextButton(onClick = onRestore) { Text(stringResource(R.string.restore)) }
+                AppTextButton(onClick = onRestore) { Text(stringResource(R.string.restore)) }
             },
             dismissButton = {
-                TextButton(onClick = onCancelRestore) { Text(stringResource(R.string.cancel)) }
+                AppTextButton(onClick = onCancelRestore) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

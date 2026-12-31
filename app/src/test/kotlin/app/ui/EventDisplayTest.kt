@@ -1,8 +1,19 @@
 package io.hibihako.app.ui
 
+import io.hibihako.app.data.AnniversaryStyle
 import io.hibihako.app.data.Appearance
 import io.hibihako.app.data.ArrowDirection
 import io.hibihako.app.data.EventOrder
+import io.hibihako.app.data.StoredAnniversary
+import io.hibihako.app.data.TagEntity
+import io.hibihako.app.rendering.card.CountdownShape
+import io.hibihako.app.rendering.card.countdownArrow
+import io.hibihako.app.ui.state.AnniversaryCardData
+import io.hibihako.app.ui.state.activeTagFilter
+import io.hibihako.app.ui.state.filterAnniversaryCards
+import io.hibihako.app.ui.state.sortedByDate
+import io.hibihako.app.ui.state.toCardData
+import io.hibihako.app.ui.state.untaggedFilterId
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,6 +28,28 @@ class EventDisplayTest {
         AnniversaryCardData(4, "Trip D", date.minusDays(1), null),
         AnniversaryCardData(5, "Flight", date.plusDays(2), "Travel", tagId = 7),
     )
+
+    @Test
+    fun storedRecordKeepsCalendarDateAndCardOptions() {
+        val leapDay = LocalDate.of(2024, 2, 29)
+        val style = AnniversaryStyle(roundedCountdown = true, showBrand = false)
+        val row = StoredAnniversary(9, "Trip", leapDay.toEpochDay(), "Travel", 7, -123, true, "Note", style)
+        val card = row.toCardData()
+        assertEquals(AnniversaryCardData(9, "Trip", leapDay, "Travel", 7, -123, true, "Note", style), card)
+        assertEquals(1L, card.daysFrom(leapDay.minusDays(1)))
+        assertEquals(0L, card.daysFrom(leapDay))
+        assertEquals(-1L, card.daysFrom(leapDay.plusDays(1)))
+    }
+
+    @Test
+    fun missingTagsFallBackToAllWhileUntaggedRemainsSelectable() {
+        val tags = listOf(TagEntity("Travel", 7))
+        assertEquals(7L, activeTagFilter(7, tags))
+        assertNull(activeTagFilter(8, tags))
+        assertNull(activeTagFilter(7, emptyList()))
+        assertNull(activeTagFilter(null, tags))
+        assertEquals(untaggedFilterId, activeTagFilter(untaggedFilterId, emptyList()))
+    }
 
     @Test
     fun latestFirstIsListedFirstAndBothOrdersKeepSameDayEventsStable() {

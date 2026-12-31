@@ -27,9 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,12 +54,13 @@ import com.materialkolor.hct.Hct
 import com.materialkolor.ktx.toColor
 import com.materialkolor.ktx.toHct
 import io.hibihako.app.R
-import java.io.Serializable
+import io.hibihako.app.ui.components.AppCard
+import io.hibihako.app.ui.components.AppIconButton
+import io.hibihako.app.ui.state.AnniversaryCardData
+import io.hibihako.app.ui.state.CalendarSelection
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-
-internal data class CalendarSelection(val month: YearMonth, val day: Int? = null) : Serializable
 
 @Composable
 internal fun AnniversaryCalendar(
@@ -166,17 +165,13 @@ private fun MonthPanel(
             Hct.from(hue, if (dark) 48.0 else 56.0, if (dark) 76.0 else 44.0).toColor()
         }
     }
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        border = cardBorder(),
-    ) {
+    AppCard(modifier = modifier) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = calendarHorizontalPadding, vertical = spacingSmall),
             verticalArrangement = Arrangement.spacedBy(spacingSmall),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onSelect(CalendarSelection(month.minusMonths(1))) }) {
+                AppIconButton(onClick = { onSelect(CalendarSelection(month.minusMonths(1))) }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.calendar_previous))
                 }
                 Text(
@@ -185,7 +180,7 @@ private fun MonthPanel(
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
                 )
-                IconButton(onClick = { onSelect(CalendarSelection(month.plusMonths(1))) }) {
+                AppIconButton(onClick = { onSelect(CalendarSelection(month.plusMonths(1))) }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.calendar_next))
                 }
             }

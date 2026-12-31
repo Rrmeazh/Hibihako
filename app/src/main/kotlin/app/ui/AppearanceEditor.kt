@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
+import io.hibihako.app.ui.components.AppButton
+import io.hibihako.app.ui.components.AppOutlinedButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -81,7 +81,7 @@ internal fun AppearanceEditor(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         content(enabled)
-        Button(
+        AppButton(
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled && canReset,
             onClick = onReset,
@@ -101,15 +101,14 @@ internal fun AppearanceActions(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(spacingMedium),
     ) {
-        OutlinedButton(
+        AppOutlinedButton(
             onClick = onCancel,
             enabled = enabled,
             modifier = Modifier.weight(1f),
-            border = primaryButtonBorder(enabled),
         ) {
             Text(stringResource(R.string.cancel))
         }
-        Button(onClick = onSave, enabled = enabled && canSave, modifier = Modifier.weight(1f)) {
+        AppButton(onClick = onSave, enabled = enabled && canSave, modifier = Modifier.weight(1f)) {
             Text(stringResource(R.string.save))
         }
     }
