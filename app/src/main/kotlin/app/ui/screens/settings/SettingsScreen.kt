@@ -1,6 +1,5 @@
 package io.hibihako.app.ui.screens.settings
 
-import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
@@ -19,6 +18,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import io.hibihako.app.R
 import io.hibihako.app.data.database.AnniversaryStyle
 import io.hibihako.app.data.history.HistorySource
+import io.hibihako.app.data.preferences.ArrowDirection
 import io.hibihako.app.data.preferences.EventOrder
 import io.hibihako.app.data.preferences.exportResolutions
 import io.hibihako.app.ui.components.anniversary.DetailStyleOptions
@@ -30,12 +30,16 @@ internal enum class SettingsPage { Main, ThemeColor, Fonts, AppIcon, Tags, About
 
 @Composable
 internal fun SettingsScreen(
-    exportResolution: Int,
-    defaultStyle: AnniversaryStyle,
-    onDefaultStyleChange: (AnniversaryStyle) -> Unit,
+    homeTitle: String?,
+    onHomeTitleChange: (String) -> Unit,
     eventOrder: EventOrder,
     onEventOrderChange: (EventOrder) -> Unit,
+    futureArrow: ArrowDirection,
+    onFutureArrowChange: (ArrowDirection) -> Unit,
+    exportResolution: Int,
     onResolutionChange: (Int) -> Unit,
+    defaultStyle: AnniversaryStyle,
+    onDefaultStyleChange: (AnniversaryStyle) -> Unit,
     historySources: List<HistorySource>,
     historySource: HistorySource?,
     onHistorySourceChange: (HistorySource) -> Unit,
@@ -46,38 +50,21 @@ internal fun SettingsScreen(
     cacheSettings: @Composable () -> Unit,
     backupSettings: @Composable () -> Unit,
 ) {
-    var styleExpanded by rememberSaveable { mutableStateOf(false) }
-    var choosingOrder by rememberSaveable { mutableStateOf(false) }
-    var choosingResolution by rememberSaveable { mutableStateOf(false) }
     var choosingHistorySource by rememberSaveable { mutableStateOf(false) }
     SettingsLayout(R.string.settings, onBack, backEnabled = navigationEnabled) {
         themeSettings()
-        LanguageSetting(enabled = navigationEnabled)
-        SettingsSection(
-            label = R.string.default_detail_style,
-            leadingIcon = painterResource(R.drawable.ic_settings_detail),
-            expanded = styleExpanded,
-            onToggle = { styleExpanded = !styleExpanded },
-        ) {
-            DetailStyleOptions(defaultStyle, onChange = onDefaultStyleChange)
-        }
-        SettingRow(
-            label = stringResource(R.string.event_order),
-            onClick = { choosingOrder = true },
-            leadingIcon = painterResource(R.drawable.ic_settings_sort),
-            selectedValue = stringResource(eventOrder.label),
+        HomeSettings(
+            homeTitle, onHomeTitleChange,
+            eventOrder, onEventOrderChange,
+            futureArrow, onFutureArrowChange,
         )
+        CardSettings(exportResolution, onResolutionChange, defaultStyle, onDefaultStyleChange)
+        LanguageSetting(enabled = navigationEnabled)
         SettingsLink(
             R.string.tag_management,
             enabled = navigationEnabled,
             leadingIcon = painterResource(R.drawable.ic_settings_tag),
         ) { onOpen(SettingsPage.Tags) }
-        SettingRow(
-            label = stringResource(R.string.default_export_resolution),
-            onClick = { choosingResolution = true },
-            leadingIcon = painterResource(R.drawable.ic_settings_resolution),
-            selectedValue = stringResource(R.string.export_resolution_value, exportResolution),
-        )
         SettingRow(
             label = stringResource(R.string.history_source_setting),
             enabled = historySource != null && navigationEnabled,
@@ -94,32 +81,6 @@ internal fun SettingsScreen(
         ) { onOpen(SettingsPage.About) }
     }
 
-    if (choosingOrder) {
-        SettingsChoices(
-            title = R.string.event_order,
-            options = EventOrder.entries,
-            selected = eventOrder,
-            label = { stringResource(it.label) },
-            onSelect = {
-                choosingOrder = false
-                if (it != eventOrder) onEventOrderChange(it)
-            },
-            onDismiss = { choosingOrder = false },
-        )
-    }
-    if (choosingResolution) {
-        SettingsChoices(
-            title = R.string.default_export_resolution,
-            options = exportResolutions,
-            selected = exportResolution,
-            label = { stringResource(R.string.export_resolution_value, it) },
-            onSelect = {
-                onResolutionChange(it)
-                choosingResolution = false
-            },
-            onDismiss = { choosingResolution = false },
-        )
-    }
     if (choosingHistorySource && historySource != null) {
         SettingsChoices(
             title = R.string.history_source_setting,
@@ -132,6 +93,31 @@ internal fun SettingsScreen(
             },
             onDismiss = { choosingHistorySource = false },
         )
+    }
+}
+
+@Composable
+private fun CardSettings(
+    exportResolution: Int,
+    onResolutionChange: (Int) -> Unit,
+    defaultStyle: AnniversaryStyle,
+    onDefaultStyleChange: (AnniversaryStyle) -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    SettingsSection(
+        label = R.string.card_settings,
+        leadingIcon = painterResource(R.drawable.ic_settings_detail),
+        expanded = expanded,
+        onToggle = { expanded = !expanded },
+    ) {
+        SettingChoice(
+            title = R.string.default_export_resolution,
+            options = exportResolutions,
+            selected = exportResolution,
+            label = { stringResource(R.string.export_resolution_value, it) },
+            onChange = onResolutionChange,
+        )
+        DetailStyleOptions(defaultStyle, onChange = onDefaultStyleChange)
     }
 }
 
@@ -167,9 +153,3 @@ private fun LanguageSetting(enabled: Boolean) {
         )
     }
 }
-
-private val EventOrder.label: Int
-    @StringRes get() = when (this) {
-        EventOrder.LatestFirst -> R.string.latest_first
-        EventOrder.EarliestFirst -> R.string.earliest_first
-    }

@@ -5,14 +5,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -33,11 +33,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import io.hibihako.app.R
 import io.hibihako.app.ui.layout.actionIconSize
-import io.hibihako.app.ui.layout.settingsLabelWidthFraction
+import io.hibihako.app.ui.layout.spacingExtraSmall
 import io.hibihako.app.ui.layout.spacingLarge
 import io.hibihako.app.ui.layout.spacingMedium
 import io.hibihako.app.ui.layout.spacingSmall
@@ -64,7 +63,6 @@ internal fun SettingsSection(
                 onClick = onToggle,
                 modifier = Modifier.semantics { stateDescription = description },
                 leadingIcon = leadingIcon,
-                singleLineLabel = true,
             ) {
                 Icon(
                     if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
@@ -92,6 +90,7 @@ private fun SettingLeadingIcon(icon: Painter?, enabled: Boolean) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsItem(
     label: String,
@@ -99,7 +98,6 @@ internal fun SettingsItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leadingIcon: Painter? = null,
-    singleLineLabel: Boolean = false,
     selectedValue: String? = null,
     swatch: Color? = null,
     trailing: @Composable () -> Unit = {},
@@ -114,47 +112,37 @@ internal fun SettingsItem(
     ) {
         SettingLeadingIcon(leadingIcon, enabled)
         if (selectedValue == null) {
-            SettingsItemLabel(label, labelColor, Modifier.weight(1f), singleLineLabel)
+            Text(label, Modifier.weight(1f), color = labelColor, style = MaterialTheme.typography.bodyLarge)
         } else {
-            BoxWithConstraints(Modifier.weight(1f)) {
-                val labelMaxWidth = maxWidth * settingsLabelWidthFraction
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
+            ) {
+                Text(
+                    label,
+                    modifier = Modifier.align(Alignment.CenterVertically).padding(end = spacingMedium),
+                    color = labelColor,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.align(Alignment.CenterVertically),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacingMedium),
+                    horizontalArrangement = Arrangement.spacedBy(spacingSmall),
                 ) {
-                    SettingsItemLabel(label, labelColor, Modifier.widthIn(max = labelMaxWidth), singleLine = true)
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(spacingSmall, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (swatch != null) ColorSwatch(swatch)
-                        Text(
-                            selectedValue,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                            color = if (enabled) colors.primary else colors.disabledContentColor,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
+                    if (swatch != null) ColorSwatch(swatch)
+                    Text(
+                        selectedValue,
+                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                        color = if (enabled) colors.primary else colors.disabledContentColor,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
         }
         CompositionLocalProvider(LocalContentColor provides labelColor, content = trailing)
     }
-}
-
-@Composable
-private fun SettingsItemLabel(label: String, color: Color, modifier: Modifier, singleLine: Boolean) {
-    Text(
-        label,
-        modifier = modifier,
-        color = color,
-        style = MaterialTheme.typography.bodyLarge,
-        maxLines = if (singleLine) 1 else Int.MAX_VALUE,
-        overflow = TextOverflow.Ellipsis,
-    )
 }
 
 @Composable

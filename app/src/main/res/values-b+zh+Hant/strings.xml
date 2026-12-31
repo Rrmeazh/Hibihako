@@ -5,6 +5,9 @@
     <string name="home_title_setting">首頁標題</string>
     <string name="home_title_hint">留空即可還原為「%1$s」。</string>
     <string name="all_tags">全部</string>
+    <plurals name="selected_tag_count">
+        <item quantity="other">%1$d 個標籤</item>
+    </plurals>
     <string name="untagged">無標籤</string>
     <string name="custom_tag_name">%1$s（自訂）</string>
     <string name="tag_management">管理標籤</string>
@@ -19,7 +22,7 @@
     <string name="tag_name_duplicate">已有同名標籤</string>
     <string name="tag_change_failed">無法更新標籤，請再試一次</string>
     <string name="confirm_delete_tag">刪除「%1$s」後，相關紀念日會歸入「%2$s」。</string>
-    <string name="filter_tags">切換標籤</string>
+    <string name="filter_tags">依標籤篩選</string>
     <string name="settings">設定</string>
     <string name="switch_view">切換檢視方式</string>
     <string name="view_list">清單檢視</string>
@@ -71,9 +74,11 @@
     <string name="date_calculator_out_of_range">推算出的日期超出可計算範圍</string>
     <string name="settings_expanded">已展開</string>
     <string name="settings_collapsed">已收合</string>
-    <string name="appearance_settings">外觀設定</string>
+    <string name="appearance_settings">應用程式外觀</string>
+    <string name="home_settings">首頁與顯示</string>
+    <string name="card_settings">卡片預設值</string>
     <string name="language">語言</string>
-    <string name="arrow_direction">反轉箭頭方向</string>
+    <string name="arrow_direction">反轉箭頭長條方向</string>
     <string name="app_icon">應用程式圖示</string>
     <string name="app_icon_hint">以下設定僅適用於應用程式內的圖示和主畫面捷徑。應用程式清單中的圖示和名稱不會變更。</string>
     <string name="reset_app_icon">還原預設圖示</string>
@@ -93,7 +98,6 @@
     <string name="font_hint">支援 TTF 和 OTF 格式。選擇主要字型後，可設定備用字型來補足缺少的字元。</string>
     <string name="font_hint_legacy">支援 TTF 和 OTF 格式。</string>
     <string name="font_invalid">無法載入字型，請選擇有效的 TTF 或 OTF 檔案（上限 64 MB）</string>
-    <string name="default_detail_style">預設卡片樣式</string>
     <string name="event_order">事件排序</string>
     <string name="latest_first">由晚到早</string>
     <string name="earliest_first">由早到晚</string>
@@ -200,7 +204,7 @@
     </plurals>
     <string name="change_background">變更背景</string>
     <string name="change_style">編輯外觀</string>
-    <string name="countdown_shape">數字樣式</string>
+    <string name="countdown_shape">天數樣式</string>
     <string name="countdown_strip">箭頭長條</string>
     <string name="countdown_rounded">圓角矩形</string>
     <string name="style_preview">外觀預覽</string>
@@ -228,6 +232,6 @@
     <string name="save_as_image">儲存圖片</string>
     <string name="image_saved">已儲存圖片</string>
     <string name="image_export_failed">無法匯出圖片，請再試一次</string>
-    <string name="default_export_resolution">匯出尺寸</string>
+    <string name="default_export_resolution">匯出解析度</string>
     <string name="export_resolution_value">%1$d × %1$d px</string>
 </resources>

@@ -31,9 +31,11 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,7 +55,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import io.hibihako.app.R
@@ -68,6 +76,7 @@ import io.hibihako.app.ui.components.controls.AppIcon
 import io.hibihako.app.ui.components.controls.AppIconButton
 import io.hibihako.app.ui.components.controls.AppScaffold
 import io.hibihako.app.ui.components.controls.AppTextButton
+import io.hibihako.app.ui.components.controls.AutoSizeText
 import io.hibihako.app.ui.components.controls.verticalScrollbar
 import io.hibihako.app.ui.layout.HomeLayout
 import io.hibihako.app.ui.layout.actionIconSize
@@ -88,6 +97,7 @@ import io.hibihako.app.ui.layout.titleControlHeight
 import io.hibihako.app.ui.state.AnniversaryCardData
 import io.hibihako.app.ui.state.CalendarSelection
 import io.hibihako.app.ui.state.filterAnniversaryCards
+import io.hibihako.app.ui.state.toggleTag
 import io.hibihako.app.ui.state.untaggedFilterId
 import io.hibihako.app.ui.text.tagLabel
 import java.time.LocalDate
@@ -100,7 +110,7 @@ internal fun HomeScreen(
     homeTitle: String,
     records: List<AnniversaryCardData>,
     tags: List<TagEntity>,
-    selectedTagId: Long?,
+    selectedTagIds: Set<Long>,
     today: LocalDate,
     listState: LazyGridState,
     homeView: HomeView,
@@ -110,7 +120,7 @@ internal fun HomeScreen(
     showingSearch: Boolean,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    onSelectTag: (Long?) -> Unit,
+    onSelectTags: (Set<Long>) -> Unit,
     onOpen: (Long) -> Unit,
     onOpenToolPage: (ToolPage) -> Unit,
     onSearch: () -> Unit,
@@ -122,8 +132,8 @@ internal fun HomeScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val keyword = if (showingSearch) searchQuery.trim() else ""
     val tagCounts = remember(records) { records.groupingBy { it.tagId }.eachCount() }
-    val filteredRecords = remember(records, selectedTagId, keyword) {
-        filterAnniversaryCards(records, selectedTagId, keyword)
+    val filteredRecords = remember(records, selectedTagIds, keyword) {
+        filterAnniversaryCards(records, selectedTagIds, keyword)
     }
     val openRecord: (Long) -> Unit = { id ->
         focusManager.clearFocus()
@@ -151,7 +161,7 @@ internal fun HomeScreen(
                     },
                     actions = {
                         TagSelector(
-                            tags, tagCounts, records.size, selectedTagId, onSelectTag,
+                            tags, tagCounts, records.size, selectedTagIds, onSelectTags,
                             modifier = Modifier.widthIn(max = tagMaxWidth),
                         )
                         AppIconButton(onClick = {
@@ -325,42 +335,59 @@ private fun TagSelector(
     tags: List<TagEntity>,
     tagCounts: Map<Long?, Int>,
     total: Int,
-    selectedTagId: Long?,
-    onSelectTag: (Long?) -> Unit,
+    selectedTagIds: Set<Long>,
+    onSelectTags: (Set<Long>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val all = stringResource(R.string.all_tags)
-    val selected = tags.firstOrNull { it.id == selectedTagId }
+    val selected = selectedTagIds.singleOrNull()
+    val title = when (val count = selectedTagIds.size) {
+        0 -> all
+        1 -> tagLabel(tags.firstOrNull { it.id == selected }?.name)
+        else -> pluralStringResource(R.plurals.selected_tag_count, count, count)
+    }
     Box(modifier) {
         AppTextButton(
             onClick = { expanded = true },
             contentPadding = PaddingValues(horizontal = spacingMedium, vertical = spacingExtraSmall),
         ) {
-            Text(
-                text = if (selectedTagId == null) all else tagLabel(selected?.name),
-                modifier = Modifier.weight(1f, fill = false),
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Box(Modifier.weight(1f, fill = false)) {
+                val style = MaterialTheme.typography.titleLarge
+                if (selected == null || selected == untaggedFilterId) {
+                    AutoSizeText(title, style)
+                } else {
+                    Text(title, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             Icon(Icons.Default.ArrowDropDown, stringResource(R.string.filter_tags))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             @Composable
             fun TagOption(id: Long?, label: String, count: Int) {
+                val checked = if (id == null) selectedTagIds.isEmpty() else id in selectedTagIds
                 DropdownMenuItem(
+                    modifier = Modifier.semantics {
+                        role = Role.Checkbox
+                        toggleableState = ToggleableState(checked)
+                    },
                     text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = { Checkbox(checked = checked, onCheckedChange = null) },
                     trailingIcon = {
                         Text(count.toString(), Modifier.widthIn(min = tagCountMinWidth), textAlign = TextAlign.End)
                     },
                     onClick = {
-                        onSelectTag(id)
-                        expanded = false
+                        if (id == null) {
+                            onSelectTags(emptySet())
+                            expanded = false
+                        } else {
+                            onSelectTags(selectedTagIds.toggleTag(id))
+                        }
                     },
                 )
             }
             TagOption(null, all, total)
+            HorizontalDivider()
             TagOption(untaggedFilterId, tagLabel(null), tagCounts[null] ?: 0)
             tags.forEach { TagOption(it.id, tagLabel(it.name), tagCounts[it.id] ?: 0) }
         }

@@ -7,18 +7,22 @@ import java.time.YearMonth
 
 internal data class CalendarSelection(val month: YearMonth, val day: Int? = null) : Serializable
 
-// null selects all events. Stored tags have positive IDs.
+// An empty selection shows all events. Stored tags have positive IDs.
 internal const val untaggedFilterId = 0L
 
-internal fun activeTagFilter(selectedTagId: Long?, tags: List<TagEntity>): Long? =
-    selectedTagId?.takeIf { id -> id == untaggedFilterId || tags.any { it.id == id } }
+internal fun activeTagFilter(selectedTagIds: Set<Long>, tags: List<TagEntity>): Set<Long> {
+    if (selectedTagIds.isEmpty()) return emptySet()
+    return selectedTagIds.intersect(tags.mapTo(mutableSetOf(untaggedFilterId)) { it.id })
+}
+
+internal fun Set<Long>.toggleTag(id: Long): Set<Long> = if (id in this) this - id else this + id
 
 internal fun filterAnniversaryCards(
     records: List<AnniversaryCardData>,
-    selectedTagId: Long?,
+    selectedTagIds: Set<Long>,
     keyword: String,
 ): List<AnniversaryCardData> = records.filter { record ->
-    (selectedTagId == null || (record.tagId ?: untaggedFilterId) == selectedTagId) &&
+    (selectedTagIds.isEmpty() || (record.tagId ?: untaggedFilterId) in selectedTagIds) &&
         record.name.contains(keyword, ignoreCase = true)
 }
 

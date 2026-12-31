@@ -5,6 +5,9 @@
     <string name="home_title_setting">首页应用名称</string>
     <string name="home_title_hint">留空恢复为「%1$s」。</string>
     <string name="all_tags">全部</string>
+    <plurals name="selected_tag_count">
+        <item quantity="other">%1$d 个标签</item>
+    </plurals>
     <string name="untagged">无标签</string>
     <string name="custom_tag_name">%1$s（自定义）</string>
     <string name="tag_management">标签管理</string>
@@ -19,7 +22,7 @@
     <string name="tag_name_duplicate">这个标签名称已存在</string>
     <string name="tag_change_failed">标签操作失败，请重试</string>
     <string name="confirm_delete_tag">删除「%1$s」后，相关纪念日会归入「%2$s」。</string>
-    <string name="filter_tags">切换标签</string>
+    <string name="filter_tags">按标签筛选</string>
     <string name="settings">设置</string>
     <string name="switch_view">切换视图</string>
     <string name="view_list">条状视图</string>
@@ -76,12 +79,14 @@
     <string name="date_calculator_out_of_range">推算日期超出可计算范围</string>
     <string name="settings_expanded">已展开</string>
     <string name="settings_collapsed">已收起</string>
-    <string name="appearance_settings">外观设置</string>
+    <string name="appearance_settings">应用外观</string>
+    <string name="home_settings">首页与显示</string>
+    <string name="card_settings">卡片默认配置</string>
     <string name="language">语言</string>
     <string name="language_chinese" translatable="false">简体中文</string>
     <string name="language_traditional_chinese" translatable="false">繁體中文</string>
     <string name="language_english" translatable="false">English</string>
-    <string name="arrow_direction">翻转箭头条带方向</string>
+    <string name="arrow_direction">反转箭头条带方向</string>
     <string name="app_icon">应用图标</string>
     <string name="app_icon_hint">由于 Android 不允许直接替换应用的启动图标与名称，下列设置只会作用于应用内与快捷方式。</string>
     <string name="reset_app_icon">恢复默认图标</string>
@@ -101,7 +106,6 @@
     <string name="font_hint">支持 TTF 和 OTF 格式。选择主字体后，可设置后备字体补充缺少的字符。</string>
     <string name="font_hint_legacy">支持 TTF 和 OTF 格式。</string>
     <string name="font_invalid">无法载入字体，请选择有效的 TTF 或 OTF 文件（最大 64 MB）</string>
-    <string name="default_detail_style">详情页默认设置</string>
     <string name="event_order">事件排序</string>
     <string name="latest_first">从晚到早</string>
     <string name="earliest_first">从早到晚</string>
@@ -212,7 +216,7 @@
     </plurals>
     <string name="change_background">修改背景</string>
     <string name="change_style">修改外观</string>
-    <string name="countdown_shape">数字图标</string>
+    <string name="countdown_shape">天数样式</string>
     <string name="countdown_strip">箭头条带</string>
     <string name="countdown_rounded">圆角矩形</string>
     <string name="style_preview">外观预览</string>
@@ -240,6 +244,6 @@
     <string name="save_as_image">存为图片</string>
     <string name="image_saved">图片已保存</string>
     <string name="image_export_failed">图片导出失败，请重试</string>
-    <string name="default_export_resolution">默认导出分辨率</string>
+    <string name="default_export_resolution">导出分辨率</string>
     <string name="export_resolution_value">%1$d × %1$d px</string>
 </resources>

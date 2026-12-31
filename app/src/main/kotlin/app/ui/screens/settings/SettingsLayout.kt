@@ -16,6 +16,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -58,6 +62,35 @@ internal fun SettingsLayout(
         ) {
             content()
         }
+    }
+}
+
+@Composable
+internal fun <T> SettingChoice(
+    @StringRes title: Int,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onChange: (T) -> Unit,
+) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    SettingsItem(
+        label = stringResource(title),
+        selectedValue = label(selected),
+        onClick = { choosing = true },
+    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
+    if (choosing) {
+        SettingsChoices(
+            title = title,
+            options = options,
+            selected = selected,
+            label = label,
+            onSelect = {
+                choosing = false
+                if (it != selected) onChange(it)
+            },
+            onDismiss = { choosing = false },
+        )
     }
 }
 
@@ -126,7 +159,6 @@ internal fun SettingRow(
             enabled = enabled,
             onClick = onClick,
             leadingIcon = leadingIcon,
-            singleLineLabel = true,
             selectedValue = selectedValue,
             trailing = trailing,
         )

@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +54,11 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.flowOf
 
 private enum class CardPage { Style, Share }
+
+private val selectedTagIdsSaver = Saver<Set<Long>, LongArray>(
+    save = { it.toLongArray() },
+    restore = { it.toSet() },
+)
 
 @Composable
 private fun rememberCalendarDate(): LocalDate {
@@ -96,7 +102,8 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     val listState = rememberLazyGridState()
     val searchListState = rememberLazyGridState()
     val tagNames = remember(tags) { tags.map { it.name } }
-    var selectedTagId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedTagIds by rememberSaveable(stateSaver = selectedTagIdsSaver) { mutableStateOf(emptySet()) }
+    val activeTagIds = remember(selectedTagIds, tags) { activeTagFilter(selectedTagIds, tags) }
     var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editorDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var cardPage by rememberSaveable { mutableStateOf<CardPage?>(null) }
@@ -105,7 +112,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     var showingSearch by rememberSaveable { mutableStateOf(false) }
     var toolPage by rememberSaveable { mutableStateOf<ToolPage?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var calendarSelection by rememberSaveable(selectedTagId, searchQuery) {
+    var calendarSelection by rememberSaveable(selectedTagIds, searchQuery) {
         mutableStateOf<CalendarSelection?>(null)
     }
     val currentId = detailId
@@ -141,7 +148,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     LaunchedEffect(backupStatus) {
         val message = backupStatus as? BackupStatus.Message ?: return@LaunchedEffect
         if (message.restored) {
-            selectedTagId = null
+            selectedTagIds = emptySet()
             listState.requestScrollToItem(0)
         }
         Toast.makeText(context, message.text, Toast.LENGTH_SHORT).show()
@@ -149,7 +156,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     }
     LaunchedEffect(editStatus) {
         if (editStatus == EditStatus.Saved || editStatus == EditStatus.Deleted) {
-            if (editStatus == EditStatus.Saved && detailId == null) selectedTagId = null
+            if (editStatus == EditStatus.Saved && detailId == null) selectedTagIds = emptySet()
             if (editStatus == EditStatus.Deleted) {
                 detailId = null
                 cardPage = null
@@ -213,16 +220,20 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
         )
     } else if (settingsPage == SettingsPage.Main) {
         SettingsScreen(
-            exportResolution = exportResolution,
-            defaultStyle = defaultStyle,
-            onDefaultStyleChange = viewModel::setDefaultStyle,
+            homeTitle = appearance.homeTitle,
+            onHomeTitleChange = viewModel::setHomeTitle,
             eventOrder = eventOrder,
             onEventOrderChange = {
                 listState.requestScrollToItem(0)
                 searchListState.requestScrollToItem(0)
                 viewModel.setEventOrder(it)
             },
+            futureArrow = appearance.futureArrow,
+            onFutureArrowChange = viewModel::setFutureArrow,
+            exportResolution = exportResolution,
             onResolutionChange = viewModel::setExportResolution,
+            defaultStyle = defaultStyle,
+            onDefaultStyleChange = viewModel::setDefaultStyle,
             historySources = historyLanguage.sources,
             historySource = historySource,
             onHistorySourceChange = { viewModel.setHistorySource(historyLanguage, it) },
@@ -238,8 +249,6 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                     fontName = fonts?.selection?.primary?.name,
                     onFonts = { settingsPage = SettingsPage.Fonts },
                     onAppIcon = { settingsPage = SettingsPage.AppIcon },
-                    onHomeTitleChange = viewModel::setHomeTitle,
-                    onFutureArrowChange = viewModel::setFutureArrow,
                     onModeChange = viewModel::setThemeMode,
                 )
             },
@@ -267,7 +276,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             homeTitle = appearance.homeTitle ?: stringResource(R.string.home_title),
             records = records.orEmpty(),
             tags = tags,
-            selectedTagId = activeTagFilter(selectedTagId, tags),
+            selectedTagIds = activeTagIds,
             today = today,
             listState = if (showingSearch) searchListState else listState,
             homeView = homeView,
@@ -285,9 +294,10 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                 searchQuery = it
                 searchListState.requestScrollToItem(0)
             },
-            onSelectTag = { id ->
-                selectedTagId = id
-                if (showingSearch) searchListState.requestScrollToItem(0) else listState.requestScrollToItem(0)
+            onSelectTags = { ids ->
+                selectedTagIds = ids
+                listState.requestScrollToItem(0)
+                searchListState.requestScrollToItem(0)
             },
             onOpen = { detailId = it },
             onOpenToolPage = { toolPage = it },
