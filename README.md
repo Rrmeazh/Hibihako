@@ -9,6 +9,7 @@ Hibihako 是一款 Android 纪念日与倒数日应用。
 - 切换条状、方块和日历视图，日历用不同颜色区分年份。
 - 自定义纪念日卡片的背景和样式，保存或分享为图片。
 - 切换深浅模式，自定义主题色、字体、首页应用名称和应用内图标。
+- 界面语言可跟随系统，也可选择简体中文、繁体中文或英文。
 - 创建或更新桌面快捷方式，详情页和分享图片会显示快捷方式的名称。
 - 推算日期、计算相隔天数，查看「历史上的今天」。
 - 通过 JSON 文件备份和恢复数据。
@@ -35,3 +36,5 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ## 许可证
 
 本项目采用 [MIT 许可证](LICENSE)。
+
+「历史上的今天」的香港纪事数据由 Day Dream Production HK Limited（[香港紀事館](https://hongkongstory.org/today)）整理。原始结构化数据采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，应用已调整显示格式。授权范围见[资料授权说明](https://hongkongstory.org/licence)。

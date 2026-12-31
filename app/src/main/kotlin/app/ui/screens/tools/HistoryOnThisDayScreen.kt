@@ -100,10 +100,11 @@ internal fun HistoryOnThisDayScreen(
             }
             else -> {
                 val wikiPage = date.format(dateFormatter(R.string.history_wikimedia_page))
-                val wikiUrl = "https://${language.code}.wikipedia.org/wiki/${Uri.encode(wikiPage)}"
+                val wikiUrl = "${language.wikipediaUrl}/wiki/${Uri.encode(wikiPage)}"
                 val sourceUrl = when (source) {
                     HistorySource.Baidu -> "https://baike.baidu.com/calendar"
                     HistorySource.Wikimedia -> wikiUrl
+                    HistorySource.HongKongStory -> null
                     HistorySource.XiaoXiao -> "https://xxapi.cn/doc/history"
                     HistorySource.MuffinLabs -> "https://history.muffinlabs.com/"
                     HistorySource.Byabbe -> "https://byabbe.se/on-this-day/"
@@ -118,7 +119,7 @@ internal fun HistoryOnThisDayScreen(
 private fun HistoryList(
     date: LocalDate,
     source: HistorySource,
-    sourceUrl: String,
+    sourceUrl: String?,
     wikiUrl: String,
     events: List<HistoryEvent>,
     modifier: Modifier,
@@ -140,10 +141,19 @@ private fun HistoryList(
         item {
             Column(Modifier.contentWidth()) {
                 Text(date.format(dateFormatter()), style = type.titleMedium)
-                AppTextButton(
-                    onClick = { context.openLink(sourceUrl) },
-                    contentPadding = PaddingValues(0.dp),
-                ) { Text(stringResource(R.string.history_source_attribution, stringResource(source.label))) }
+                if (sourceUrl == null) {
+                    Text(
+                        stringResource(R.string.history_hong_kong_note),
+                        modifier = Modifier.padding(top = spacingExtraSmall),
+                        style = type.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                } else {
+                    AppTextButton(
+                        onClick = { context.openLink(sourceUrl) },
+                        contentPadding = PaddingValues(0.dp),
+                    ) { Text(stringResource(R.string.history_source_attribution, stringResource(source.label))) }
+                }
                 if (source == HistorySource.MuffinLabs || source == HistorySource.Byabbe) {
                     AppTextButton(
                         onClick = { context.openLink(wikiUrl) },
@@ -171,6 +181,12 @@ private fun HistoryList(
                         Text(label, style = type.labelLarge, color = colors.primary)
                     }
                     Text(event.text, style = type.bodyLarge)
+                    event.reference?.let { reference ->
+                        Text(
+                            stringResource(R.string.history_page_reference, reference.name, reference.page),
+                            style = type.bodySmall, color = colors.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

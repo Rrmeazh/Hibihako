@@ -41,6 +41,8 @@
     <string name="history_source_setting">On This Day source</string>
     <string name="history_source_baidu">Baidu Baike</string>
     <string name="history_source_wikimedia">Wikimedia</string>
+    <string name="history_hong_kong_note">Data from Day Dream Production HK Limited (Hong Kong Story). Only events with exact dates in the volumes covered are shown. The original structured data is licensed under CC\u00A0BY\u00A04.0 and has been reformatted for display.</string>
+    <string name="history_page_reference">%1$s, p. %2$d</string>
     <string name="history_wikimedia_page">MMMM_d</string>
     <string name="history_source_xiaoxiao">XiaoXiao API</string>
     <string name="history_source_attribution">From %1$s</string>

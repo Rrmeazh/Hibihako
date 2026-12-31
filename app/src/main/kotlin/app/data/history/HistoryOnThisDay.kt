@@ -5,11 +5,13 @@ import android.text.Html
 import android.util.AtomicFile
 import io.hibihako.app.data.storage.AppCache
 import io.hibihako.app.data.update.hibihakoProjectUrl
+import io.hibihako.app.platform.usesTraditionalChinese
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
+import java.time.MonthDay
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +25,7 @@ import org.json.JSONObject
 internal enum class HistorySource(val storageKey: String) {
     Baidu("baidu"),
     Wikimedia("wikimedia"),
+    HongKongStory("hongkongstory"),
     XiaoXiao("xiaoxiao"),
     MuffinLabs("muffinlabs"),
     Byabbe("byabbe"),
@@ -30,16 +33,24 @@ internal enum class HistorySource(val storageKey: String) {
 
 internal enum class HistoryLanguage(val code: String, val sources: List<HistorySource>) {
     Chinese("zh", listOf(HistorySource.Baidu, HistorySource.Wikimedia, HistorySource.XiaoXiao)),
+    TraditionalChinese("zh-Hant", listOf(HistorySource.Wikimedia, HistorySource.HongKongStory)),
     English("en", listOf(HistorySource.Wikimedia, HistorySource.MuffinLabs, HistorySource.Byabbe));
 
     companion object {
         fun fromLocale(tag: String): HistoryLanguage {
-            val language = Locale.forLanguageTag(tag).language
-            return entries.firstOrNull { it.code == language } ?: Chinese
+            val locale = Locale.forLanguageTag(tag)
+            return when {
+                locale.usesTraditionalChinese -> TraditionalChinese
+                locale.language == "en" -> English
+                else -> Chinese
+            }
         }
     }
 
     fun selectedSource(key: String?) = sources.firstOrNull { it.storageKey == key } ?: sources.first()
+
+    val wikipediaUrl get() = "https://${code.substringBefore('-')}.wikipedia.org"
+    val languageTag get() = if (this == Chinese) "zh-Hans" else code
 
     // Preserve the original Chinese cache files, including the shared Wikimedia provider.
     fun cacheName(source: HistorySource): String {
@@ -48,7 +59,9 @@ internal enum class HistoryLanguage(val code: String, val sources: List<HistoryS
     }
 }
 
-internal data class HistoryEvent(val year: Int?, val text: String)
+internal data class HistoryReference(val name: String, val page: Int)
+
+internal data class HistoryEvent(val year: Int?, val text: String, val reference: HistoryReference? = null)
 
 internal class HistoryOnThisDay(context: Context) {
     private val directory = context.applicationContext.filesDir
@@ -77,7 +90,10 @@ private fun readCache(file: AtomicFile, date: LocalDate, language: String): List
     val cachedLanguage = cached.optString("language", HistoryLanguage.Chinese.code)
     if (cached.getString("date") == date.toString() && cachedLanguage == language) {
         cached.getJSONArray("events").objects { event ->
-            HistoryEvent(event.optString("year").toIntOrNull(), event.getString("text"))
+            HistoryEvent(
+                event.optString("year").toIntOrNull(), event.getString("text"),
+                if (event.has("sourceName")) event.historyReference() else null,
+            )
         }
     } else null
 } catch (_: IOException) {
@@ -89,7 +105,9 @@ private fun readCache(file: AtomicFile, date: LocalDate, language: String): List
 private fun writeCache(file: AtomicFile, date: LocalDate, language: String, events: List<HistoryEvent>) {
     val entries = JSONArray()
     events.forEach { event ->
-        entries.put(JSONObject().put("year", event.year).put("text", event.text))
+        val item = JSONObject().put("year", event.year).put("text", event.text)
+        event.reference?.let { item.put("sourceName", it.name).put("pageRef", it.page) }
+        entries.put(item)
     }
     val data = JSONObject().put("date", date.toString()).put("language", language)
         .put("events", entries).toString().encodeToByteArray()
@@ -103,13 +121,16 @@ private fun writeCache(file: AtomicFile, date: LocalDate, language: String, even
     }
 }
 
+private val monthDay = DateTimeFormatter.ofPattern("MM-dd", Locale.ROOT)
+
 internal fun HistoryLanguage.endpoint(source: HistorySource, date: LocalDate): String {
     require(source in sources)
     val month = date.monthValue.toString().padStart(2, '0')
     val day = date.dayOfMonth.toString().padStart(2, '0')
     return when (source) {
         HistorySource.Baidu -> "https://baike.baidu.com/cms/home/eventsOnHistory/$month.json"
-        HistorySource.Wikimedia -> "https://$code.wikipedia.org/api/rest_v1/feed/onthisday/events/$month/$day"
+        HistorySource.Wikimedia -> "$wikipediaUrl/api/rest_v1/feed/onthisday/events/$month/$day"
+        HistorySource.HongKongStory -> "https://hongkongstory.org/data/on-this-day/$month-$day.json"
         HistorySource.XiaoXiao -> "https://v2.xxapi.cn/api/history"
         HistorySource.MuffinLabs -> "https://history.muffinlabs.com/date/${date.monthValue}/${date.dayOfMonth}"
         HistorySource.Byabbe -> "https://byabbe.se/on-this-day/${date.monthValue}/${date.dayOfMonth}/events.json"
@@ -121,6 +142,7 @@ private fun requestEvents(source: HistorySource, date: LocalDate, language: Hist
         connectTimeout = 8_000
         readTimeout = 8_000
         setRequestProperty("Accept", "application/json")
+        if (source == HistorySource.Wikimedia) setRequestProperty("Accept-Language", language.languageTag)
         setRequestProperty("User-Agent", "Hibihako ($hibihakoProjectUrl)")
     }
     val body = try {
@@ -137,6 +159,22 @@ private fun requestEvents(source: HistorySource, date: LocalDate, language: Hist
 private val xiaoXiaoDate = Regex("""(前|公元前)?(-?\d+)年\s*(\d{1,2})月\s*(\d{1,2})日[\s:：]*(.+)""")
 private val englishDate = DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH)
 private val englishYear = Regex("""(?:AD\s+)?(-?\d+)(?:\s+(BC|BCE|AD|CE))?""", RegexOption.IGNORE_CASE)
+
+private fun JSONObject.historyReference() = HistoryReference(getString("sourceName"), getInt("pageRef"))
+
+private fun parseHongKongStory(date: LocalDate, body: JSONObject): List<HistoryEvent> {
+    val day = MonthDay.from(date)
+    if (body.getString("date") != day.format(monthDay)) {
+        throw IOException("Hong Kong Story response is for a different day")
+    }
+    return body.getJSONArray("entries").objects { event ->
+        val year = event.getInt("year")
+        if (!day.isValidYear(year) || event.getString("exactDate") != day.atYear(year).toString()) {
+            throw IOException("Hong Kong Story entry has an inconsistent date")
+        }
+        HistoryEvent(year, event.getString("headlineFact").trim(), event.historyReference())
+    }
+}
 
 private fun parseEnglishYear(value: String): Int? {
     val (year, era) = englishYear.matchEntire(value.trim())?.destructured ?: return null
@@ -159,6 +197,7 @@ internal fun parseHistoryEvents(source: HistorySource, date: LocalDate, body: JS
         HistorySource.Wikimedia -> body.getJSONArray("events").objects { event ->
             HistoryEvent(event.optString("year").toIntOrNull(), event.getString("text").trim())
         }
+        HistorySource.HongKongStory -> parseHongKongStory(date, body)
         HistorySource.MuffinLabs, HistorySource.Byabbe -> {
             if (body.getString("date") != date.format(englishDate)) {
                 throw IOException("${source.storageKey} history response is for a different day")

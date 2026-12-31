@@ -17,19 +17,44 @@ class LocalizedTextTest {
     fun followingSystemIsDistinctFromAnExplicitAppLocale() {
         assertEquals(AppLanguage.System, AppLanguage.fromLocale(null))
         assertEquals("", AppLanguage.System.tag)
-        assertEquals(AppLanguage.Chinese, AppLanguage.fromLocale(Locale.forLanguageTag("zh-Hans-CN")))
         assertEquals(AppLanguage.English, AppLanguage.fromLocale(Locale.UK))
         assertEquals(AppLanguage.English, AppLanguage.fromLocale(Locale.US))
     }
 
     @Test
+    fun chineseLocalesUseTheScriptBeforeTheRegion() {
+        for (tag in listOf("zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-CN", "zh-Hans-HK")) {
+            assertEquals(tag, AppLanguage.SimplifiedChinese, AppLanguage.fromLocale(Locale.forLanguageTag(tag)))
+        }
+        for (tag in listOf("zh-Hant", "zh-TW", "zh-HK", "zh-MO", "zh-Hant-TW", "zh-Hant-CN")) {
+            assertEquals(tag, AppLanguage.TraditionalChinese, AppLanguage.fromLocale(Locale.forLanguageTag(tag)))
+        }
+    }
+
+    @Test
     fun systemAndInAppPickersOfferTheSameLanguages() {
         val xml = File("src/main/res/xml/locales_config.xml")
-        val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml)
-            .getElementsByTagName("locale")
+        val config = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml)
+        assertEquals(AppLanguage.SimplifiedChinese.tag, config.documentElement.getAttribute("android:defaultLocale"))
+        val nodes = config.getElementsByTagName("locale")
         val tags = (0 until nodes.length).map { nodes.item(it).attributes.getNamedItem("android:name").nodeValue }
         assertEquals(AppLanguage.entries.filterNot { it == AppLanguage.System }.map { it.tag }, tags)
         for (tag in tags) assertEquals(tag, AppLanguage.fromLocale(Locale.forLanguageTag(tag)).tag)
+    }
+
+    @Test
+    fun eachTranslationUsesItsOwnLocaleForDatesAndHistory() {
+        val res = File("src/main/res")
+        val directories = mapOf(
+            "values" to "zh-Hans",
+            "values-b+zh+Hant" to "zh-Hant",
+            "values-en" to "en",
+        )
+        for ((dir, tag) in directories) {
+            val strings = readStrings(File(res, "$dir/strings.xml"))
+            assertEquals(dir, tag, strings["resource_locale"])
+            assertEquals(tag, AppLanguage.fromLocale(Locale.forLanguageTag(tag)).tag)
+        }
     }
 
     @Test

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:defaultLocale="zh-CN"
+    android:defaultLocale="zh-Hans"
     tools:targetApi="35">
-    <locale android:name="zh-CN" />
+    <locale android:name="zh-Hans" />
+    <locale android:name="zh-Hant" />
     <locale android:name="en" />
 </locale-config>

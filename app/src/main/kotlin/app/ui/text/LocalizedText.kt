@@ -7,6 +7,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
 import io.hibihako.app.data.history.HistorySource
+import io.hibihako.app.platform.usesTraditionalChinese
 import io.hibihako.app.rendering.card.HighlightedText
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -14,12 +15,13 @@ import kotlin.math.abs
 
 internal enum class AppLanguage(val tag: String, @StringRes val label: Int) {
     System("", R.string.follow_system),
-    Chinese("zh-CN", R.string.language_chinese),
+    SimplifiedChinese("zh-Hans", R.string.language_chinese),
+    TraditionalChinese("zh-Hant", R.string.language_traditional_chinese),
     English("en", R.string.language_english);
 
     companion object {
         fun fromLocale(locale: Locale?): AppLanguage = when (locale?.language) {
-            "zh" -> Chinese
+            "zh" -> if (locale.usesTraditionalChinese) TraditionalChinese else SimplifiedChinese
             "en" -> English
             else -> System
         }
@@ -30,6 +32,7 @@ internal val HistorySource.label: Int
     @StringRes get() = when (this) {
         HistorySource.Baidu -> R.string.history_source_baidu
         HistorySource.Wikimedia -> R.string.history_source_wikimedia
+        HistorySource.HongKongStory -> R.string.history_source_hong_kong_story
         HistorySource.XiaoXiao -> R.string.history_source_xiaoxiao
         HistorySource.MuffinLabs -> R.string.history_source_muffin_labs
         HistorySource.Byabbe -> R.string.history_source_byabbe
