@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -92,7 +93,9 @@ internal fun CacheSettings(cache: AppCache) {
             )
         }
         Button(
-            modifier = Modifier.fillMaxWidth().padding(start = spacingLarge, top = spacingSmall, end = spacingLarge),
+            modifier = Modifier.fillMaxWidth()
+                .padding(start = spacingLarge, top = spacingSmall, end = spacingLarge)
+                .then(if (clearing) Modifier.progressSemantics() else Modifier),
             enabled = !clearing && targets.isNotEmpty(),
             onClick = {
                 clearing = true
