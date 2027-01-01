@@ -19,8 +19,10 @@ internal fun ByteArray.photoName(): String? {
     return if (value.startsWith("photo:")) value.substringAfter(':').takeIf(photoFileName::matches) else null
 }
 
-internal fun File.removeUnusedFonts(selection: FontSelection) {
-    removeUnusedFiles(fontFileName, selection.files.mapTo(mutableSetOf()) { it.id })
+internal fun File.removeUnusedFonts(preview: FontSelection, saved: List<FontSelection> = emptyList()) {
+    val active = preview.files.mapTo(mutableSetOf()) { it.id }
+    saved.forEach { selection -> selection.files.mapTo(active) { it.id } }
+    removeUnusedFiles(fontFileName, active)
 }
 
 // Only touch regular files created by the corresponding store, never links or subdirectories.

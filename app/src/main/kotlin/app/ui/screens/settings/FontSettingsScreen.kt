@@ -4,7 +4,9 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -21,14 +23,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.hibihako.app.R
 import io.hibihako.app.data.storage.AppFontStore
 import io.hibihako.app.data.storage.AppFonts
 import io.hibihako.app.data.storage.FontSelection
 import io.hibihako.app.ui.components.anniversary.ExampleAnniversaryCard
 import io.hibihako.app.ui.components.controls.AppCard
+import io.hibihako.app.ui.components.controls.AppOutlinedButton
+import io.hibihako.app.ui.components.controls.OptionLabel
 import io.hibihako.app.ui.components.controls.SettingsItem
 import io.hibihako.app.ui.components.controls.SettingsToggle
+import io.hibihako.app.ui.layout.spacingMedium
 import io.hibihako.app.ui.theme.AppFontTheme
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -39,7 +45,6 @@ internal fun FontSettingsScreen(
     saved: AppFonts,
     store: AppFontStore,
     today: LocalDate,
-    onSave: suspend (FontSelection) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -48,13 +53,19 @@ internal fun FontSettingsScreen(
     var draft by rememberSaveable { mutableStateOf(saved.selection) }
     var preview by remember { mutableStateOf(saved) }
     var pickingFallback by rememberSaveable { mutableStateOf(false) }
+    val presets by store.presets.collectAsStateWithLifecycle(initialValue = emptyList())
+    var managing by rememberSaveable { mutableStateOf(false) }
+    var naming by rememberSaveable { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     val busy = working || preview.selection != draft
 
     fun cancel() {
         if (busy) return
-        draft.files.forEach(store::discard)
-        onBack()
+        working = true
+        scope.launch {
+            store.discard(draft)
+            onBack()
+        }
     }
 
     fun reportInvalidFont() {
@@ -84,15 +95,37 @@ internal fun FontSettingsScreen(
         }
         try {
             val next = store.load(draft)
-            (preview.selection.files - draft.files).forEach(store::discard)
+            store.discard(preview.selection, draft)
             preview = next
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            (draft.files - preview.selection.files).forEach(store::discard)
+            store.discard(draft, preview.selection)
             draft = preview.selection
             reportInvalidFont()
         }
+    }
+
+    if (managing) {
+        FontPresetManagementScreen(
+            presets = presets,
+            onSelect = {
+                draft = it
+                managing = false
+            },
+            onRename = store::renamePreset,
+            onDelete = { store.deletePreset(it, draft) },
+            onBack = { managing = false },
+        )
+        return
+    }
+
+    if (naming) {
+        FontPresetDialog(
+            presets = presets,
+            onDismiss = { naming = false },
+            onConfirm = { store.savePreset(it, draft) },
+        )
     }
 
     AppearanceEditor(
@@ -104,7 +137,7 @@ internal fun FontSettingsScreen(
         resetLabel = R.string.reset_fonts,
         onReset = { draft = FontSelection() },
         onCancel = ::cancel,
-        onSave = { onSave(draft) },
+        onSave = { store.save(draft) },
         onBack = onBack,
     ) { enabled ->
         AppFontTheme(preview.typeface) { ExampleAnniversaryCard(today) }
@@ -136,6 +169,18 @@ internal fun FontSettingsScreen(
                     onChange = { draft = draft.copy(bold = it) },
                 )
             }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacingMedium)) {
+            AppOutlinedButton(
+                modifier = Modifier.weight(1f),
+                enabled = enabled,
+                onClick = { naming = true },
+            ) { OptionLabel(R.string.save_font_preset) }
+            AppOutlinedButton(
+                modifier = Modifier.weight(1f),
+                enabled = enabled,
+                onClick = { managing = true },
+            ) { OptionLabel(R.string.use_font_presets) }
         }
     }
 }

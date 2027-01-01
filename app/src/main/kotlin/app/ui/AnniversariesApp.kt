@@ -230,7 +230,6 @@ private fun AnniversaryScreens(
                 saved = saved,
                 store = viewModel.fontStore,
                 today = today,
-                onSave = viewModel::saveFonts,
                 onBack = { settingsPage = SettingsPage.Main },
             )
         }

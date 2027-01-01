@@ -5,6 +5,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import android.util.Log
 import io.hibihako.app.data.preferences.AppPreferences
 import io.hibihako.app.rendering.AppTypeface
 import io.hibihako.app.rendering.FallbackFont
@@ -12,7 +13,11 @@ import java.io.File
 import java.io.IOException
 import java.io.Serializable
 import java.nio.channels.FileChannel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal data class FontFile(val id: String, val name: String) : Serializable
@@ -34,10 +39,15 @@ internal data class AppFonts(val selection: FontSelection, private val base: App
     }
 }
 
-internal class AppFontStore(context: Context) {
+internal class AppFontStore(
+    context: Context,
+    private val preferences: AppPreferences,
+    private val dataMutex: Mutex,
+) {
     private val resolver = context.contentResolver
     private val drafts = File(context.cacheDir, AppCache.fonts)
     private val saved = File(context.filesDir, "fonts")
+    val presets = preferences.fontPresets
 
     suspend fun importFont(uri: Uri): FontFile = withContext(Dispatchers.IO) {
         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -89,8 +99,12 @@ internal class AppFontStore(context: Context) {
         AppFonts(selection, AppTypeface(primary, fallback))
     }
 
-    // Until Save, selected files are only previews and may be discarded.
-    suspend fun save(selection: FontSelection, preferences: AppPreferences) = withContext(Dispatchers.IO) {
+    private suspend fun update(block: suspend () -> Unit) = withContext(NonCancellable + Dispatchers.IO) {
+        dataMutex.withLock { block() }
+    }
+
+    // A preset can be saved before applying the preview. Reuse its files on subsequent saves.
+    private fun persist(selection: FontSelection) {
         saved.mkdirs()
         for (ref in selection.files) {
             val target = File(saved, ref.id)
@@ -98,15 +112,49 @@ internal class AppFontStore(context: Context) {
             if (!target.isFile && !draft.renameTo(target)) throw IOException("Cannot save font")
             AppCache.release(draft)
         }
-        preferences.setFonts(selection)
-        removeUnused(selection)
     }
 
-    fun removeUnused(selection: FontSelection) = saved.removeUnusedFonts(selection)
+    suspend fun save(selection: FontSelection) = update {
+        persist(selection)
+        preferences.setFonts(selection)
+        removeUnused()
+    }
 
-    fun discard(ref: FontFile) {
-        val file = File(drafts, ref.id)
-        file.delete()
-        AppCache.release(file)
+    suspend fun savePreset(name: String, selection: FontSelection) = update {
+        persist(selection)
+        preferences.addFontPreset(name, selection)
+    }
+
+    suspend fun renamePreset(id: String, name: String) = update {
+        preferences.renameFontPreset(id, name)
+    }
+
+    suspend fun deletePreset(id: String, preview: FontSelection) = update {
+        preferences.deleteFontPreset(id)
+        removeUnused(preview)
+    }
+
+    suspend fun cleanAtStartup() = update { removeUnused() }
+
+    private suspend fun removeUnused(preview: FontSelection = FontSelection()) {
+        try {
+            saved.removeUnusedFonts(preview, preferences.savedFonts())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w("Hibihako", "Could not clean unused fonts", error)
+        }
+    }
+
+    suspend fun discard(previous: FontSelection, keep: FontSelection = FontSelection()) = update {
+        val discarded = previous.files - keep.files.toSet()
+        if (discarded.isEmpty()) return@update
+        for (ref in discarded) {
+            val file = File(drafts, ref.id)
+            file.delete()
+            AppCache.release(file)
+        }
+        // A preview may have been the last reference after its preset was deleted.
+        removeUnused(keep)
     }
 }

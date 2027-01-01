@@ -95,7 +95,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
 
     val iconStore = AppIconStore(application)
-    val fontStore = AppFontStore(application)
+    val fontStore = AppFontStore(application, preferences, dataMutex)
 
     val cache = AppCache(application.cacheDir, application.filesDir) {
         application.externalCacheDirs.filterNotNull()
@@ -105,7 +105,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         viewModelScope.launch { cache.cleanAtStartup() }
         viewModelScope.launch { iconStore.load() }
         cleanStoredFiles("backgrounds") { photos.removeUnused(repository.backgroundPhotos()) }
-        cleanStoredFiles("fonts") { fontStore.removeUnused(preferences.savedFonts()) }
+        viewModelScope.launch { fontStore.cleanAtStartup() }
     }
 
     private fun cleanStoredFiles(kind: String, clean: suspend () -> Unit) {
@@ -190,10 +190,6 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
                 Result.failure(error)
             }
         }
-
-    suspend fun saveFonts(selection: FontSelection) = withContext(NonCancellable) {
-        dataMutex.withLock { fontStore.save(selection, preferences) }
-    }
 
     fun setDefaultStyle(style: AnniversaryStyle) = savePreference { preferences.setDefaultStyle(style) }
 

@@ -1,6 +1,7 @@
 package io.hibihako.app.data.preferences
 
 import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -16,7 +17,10 @@ import io.hibihako.app.data.storage.FontSelection
 import io.hibihako.app.data.storage.fontFileName
 import io.hibihako.app.data.update.UpdateSettings
 import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -47,11 +51,13 @@ internal data class Appearance(
     val convertChinese: Boolean = false,
 )
 
-internal class AppPreferences(context: Context) {
-    private val store = context.applicationContext.appPreferences
+internal class AppPreferences(private val store: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.applicationContext.appPreferences)
+
     private val primaryFontKey = stringPreferencesKey("primary_font")
     private val fallbackFontKey = stringPreferencesKey("fallback_font")
     private val boldFontKey = booleanPreferencesKey("bold_font")
+    private val fontPresetsKey = stringPreferencesKey("font_presets")
     private val roundedKey = booleanPreferencesKey("detail_rounded_countdown")
     private val showTagKey = booleanPreferencesKey("detail_show_tag")
     private val showBrandKey = booleanPreferencesKey("detail_show_brand")
@@ -74,8 +80,38 @@ internal class AppPreferences(context: Context) {
 
     val fonts = preferences.map { it.readFonts() }
 
-    // An IO error must not be mistaken for a user choosing system fonts.
-    suspend fun savedFonts(): FontSelection = store.data.first().readFonts(strict = true)
+    val fontPresets: Flow<List<FontPreset>?> = store.data.map { it[fontPresetsKey] }
+        .distinctUntilChanged()
+        .map<String?, List<FontPreset>?>(::decodeFontPresets)
+        .catch { emit(null) }
+
+    // Read all references from one snapshot. Never treat a read failure as an empty list.
+    suspend fun savedFonts(): List<FontSelection> {
+        val values = store.data.first()
+        return listOf(values.readFonts(strict = true)) + decodeFontPresets(values[fontPresetsKey]).map { it.selection }
+    }
+
+    suspend fun addFontPreset(name: String, selection: FontSelection) = editPresets {
+        add(FontPreset(UUID.randomUUID().toString(), name.trim(), selection))
+    }
+
+    suspend fun renameFontPreset(id: String, name: String) = editPresets {
+        val index = indexOfFirst { it.id == id }
+        this[index] = this[index].copy(name = name.trim())
+    }
+
+    suspend fun deleteFontPreset(id: String) = editPresets {
+        check(removeAll { it.id == id })
+    }
+
+    private suspend fun editPresets(change: MutableList<FontPreset>.() -> Unit) {
+        store.edit { values ->
+            val presets = decodeFontPresets(values[fontPresetsKey]).toMutableList()
+            presets.change()
+            require(presets.none { it.name.isBlank() } && presets.distinctBy { it.name }.size == presets.size)
+            if (presets.isEmpty()) values.remove(fontPresetsKey) else values[fontPresetsKey] = presets.encodeFontPresets()
+        }
+    }
 
     private fun Preferences.readFonts(strict: Boolean = false): FontSelection {
         fun readFont(key: Preferences.Key<String>): FontFile? {

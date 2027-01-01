@@ -43,6 +43,24 @@ class StoredFileCleanupTest {
     }
 
     @Test
+    fun keepsFontsSharedByPresetsCurrentSettingsAndAnUnsavedPreview() {
+        val regular = temp.newFile("font1.otf")
+        val semibold = temp.newFile("font2.otf")
+        val fallback = temp.newFile("font3.ttf")
+        val current = FontSelection(FontFile(regular.name, "Regular"))
+        val first = current.copy(fallback = FontFile(fallback.name, "Serif"))
+        val second = first.copy(primary = FontFile(semibold.name, "Semibold"))
+        val system = FontSelection()
+        temp.root.removeUnusedFonts(system, listOf(current, first, second))
+        temp.root.removeUnusedFonts(system, listOf(current, second))
+        temp.root.removeUnusedFonts(second, listOf(current))
+        assertTrue(regular.exists() && semibold.exists() && fallback.exists())
+        temp.root.removeUnusedFonts(system, listOf(current))
+        assertTrue(regular.exists())
+        assertFalse(semibold.exists() || fallback.exists())
+    }
+
+    @Test
     fun skipsLinksAndDirectoriesEvenWhenNamesMatch() {
         val directory = temp.newFolder("font1.ttf")
         val target = File(directory, "font2.ttf").apply { createNewFile() }
