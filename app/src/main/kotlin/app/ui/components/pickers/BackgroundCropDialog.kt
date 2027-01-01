@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +38,7 @@ import io.hibihako.app.data.storage.BackgroundPhoto
 import io.hibihako.app.data.storage.LoadedBackgroundPhoto
 import io.hibihako.app.data.storage.SquarePhotoCrop
 import io.hibihako.app.ui.components.controls.AppDialog
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AppTextButton
 import io.hibihako.app.ui.layout.outlineWidth
 import io.hibihako.app.ui.layout.spacingSmall
@@ -79,7 +79,7 @@ internal fun BackgroundCropDialog(
     val previewLabel = stringResource(R.string.crop_background_preview)
     AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.crop_background)) },
+        title = { AppText(stringResource(R.string.crop_background)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -121,7 +121,7 @@ internal fun BackgroundCropDialog(
                             drawLine(gridColor, Offset(0f, y), Offset(size.width, y), outlineWidth.toPx())
                         }
                     }
-                    Text(
+                    AppText(
                         stringResource(R.string.crop_background_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -129,7 +129,7 @@ internal fun BackgroundCropDialog(
                 } else {
                     Box(modifier = preview, contentAlignment = Alignment.Center) {
                         if (currentPhoto == null) CircularProgressIndicator()
-                        else Text(stringResource(R.string.background_failed), color = MaterialTheme.colorScheme.error)
+                        else AppText(stringResource(R.string.background_failed), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -150,11 +150,11 @@ internal fun BackgroundCropDialog(
                     }
                 },
             ) {
-                Text(stringResource(R.string.confirm))
+                AppText(stringResource(R.string.confirm))
             }
         },
         dismissButton = {
-            AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            AppTextButton(onClick = onDismiss) { AppText(stringResource(R.string.cancel)) }
         },
     )
 }

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +55,7 @@ import io.hibihako.app.ui.components.controls.AppButton
 import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppOutlinedButton
 import io.hibihako.app.ui.components.controls.AppScaffold
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.ContentTopBar
 import io.hibihako.app.ui.components.controls.OptionLabel
 import io.hibihako.app.ui.components.controls.SettingControlRow
@@ -229,7 +229,7 @@ internal fun AnniversaryShareScreen(
                                     }
                                 }
                             },
-                        ) { Text(stringResource(if (editingStyle) R.string.cancel else R.string.share)) }
+                        ) { AppText(stringResource(if (editingStyle) R.string.cancel else R.string.share)) }
                         AppButton(
                             modifier = Modifier.weight(1f),
                             enabled = ready && !busy,
@@ -270,7 +270,7 @@ internal fun AnniversaryShareScreen(
                                     createDocument.launch(ShareImageExporter.fileName())
                                 }
                             },
-                        ) { Text(stringResource(if (editingStyle) R.string.save else R.string.save_as_image)) }
+                        ) { AppText(stringResource(if (editingStyle) R.string.save else R.string.save_as_image)) }
                     }
                 }
             }
@@ -292,14 +292,14 @@ internal fun AnniversaryShareScreen(
                     .border(cardBorder(), shape).clip(shape),
             )
             if (!editingStyle) {
-                Text(
+                AppText(
                     stringResource(R.string.export_resolution_value, exportResolution),
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
             if (photoFailed) {
-                Text(
+                AppText(
                     stringResource(if (invalidPhoto) R.string.background_failed else R.string.background_unavailable),
                     color = if (invalidPhoto) colors.error else colors.onSurfaceVariant,
                 )

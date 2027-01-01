@@ -27,7 +27,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +58,7 @@ import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppIconButton
 import io.hibihako.app.ui.components.controls.AppNoteField
 import io.hibihako.app.ui.components.controls.AppScaffold
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.ContentTopBar
 import io.hibihako.app.ui.components.controls.verticalScrollWithScrollbar
 import io.hibihako.app.ui.layout.actionIconSize
@@ -188,7 +188,7 @@ internal fun AnniversaryDetailScreen(
                             }
                         }
                         if (backgroundPhotoFailed && !showingNoteFace) {
-                            Text(
+                            AppText(
                                 stringResource(R.string.background_unavailable),
                                 modifier = Modifier.padding(horizontal = spacingLarge, vertical = spacingSmall),
                                 color = colors.onSurfaceVariant,
@@ -231,6 +231,6 @@ private fun RowScope.DetailAction(@StringRes label: Int, icon: Painter, enabled:
         verticalArrangement = Arrangement.spacedBy(spacingExtraSmall, Alignment.CenterVertically),
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(actionIconSize), tint = tint)
-        Text(stringResource(label), color = tint, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        AppText(stringResource(label), color = tint, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }

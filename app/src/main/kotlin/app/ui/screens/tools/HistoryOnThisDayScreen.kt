@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +33,7 @@ import io.hibihako.app.data.history.HistorySource
 import io.hibihako.app.platform.openLink
 import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppScaffold
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AppTextButton
 import io.hibihako.app.ui.components.controls.ContentTopBar
 import io.hibihako.app.ui.components.controls.verticalScrollbar
@@ -87,7 +87,7 @@ internal fun HistoryOnThisDayScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(Modifier.contentWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
+                    AppText(
                         stringResource(R.string.history_load_failed, stringResource(source.label)),
                         color = colors.error,
                         textAlign = TextAlign.Center,
@@ -95,7 +95,7 @@ internal fun HistoryOnThisDayScreen(
                     AppTextButton(onClick = {
                         result = null
                         retry++
-                    }) { Text(stringResource(R.string.retry)) }
+                    }) { AppText(stringResource(R.string.retry)) }
                 }
             }
             else -> {
@@ -140,9 +140,9 @@ private fun HistoryList(
     ) {
         item {
             Column(Modifier.contentWidth()) {
-                Text(date.format(dateFormatter()), style = type.titleMedium)
+                AppText(date.format(dateFormatter()), style = type.titleMedium)
                 if (sourceUrl == null) {
-                    Text(
+                    AppText(
                         stringResource(R.string.history_hong_kong_note),
                         modifier = Modifier.padding(top = spacingExtraSmall),
                         style = type.bodySmall,
@@ -152,7 +152,7 @@ private fun HistoryList(
                     AppTextButton(
                         onClick = { context.openLink(sourceUrl) },
                         contentPadding = PaddingValues(0.dp),
-                    ) { Text(stringResource(R.string.history_source_attribution, stringResource(source.label))) }
+                    ) { AppText(stringResource(R.string.history_source_attribution, stringResource(source.label))) }
                 }
                 if (source == HistorySource.MuffinLabs || source == HistorySource.Byabbe) {
                     AppTextButton(
@@ -161,13 +161,13 @@ private fun HistoryList(
                     ) {
                         val credit = if (source == HistorySource.MuffinLabs) R.string.history_muffin_labs_credit
                         else R.string.history_wikipedia_credit
-                        Text(stringResource(credit))
+                        AppText(stringResource(credit))
                     }
                 }
             }
         }
         if (events.isEmpty()) {
-            item { Text(stringResource(R.string.history_empty), Modifier.contentWidth(), color = colors.onSurfaceVariant) }
+            item { AppText(stringResource(R.string.history_empty), Modifier.contentWidth(), color = colors.onSurfaceVariant) }
         }
         items(events) { event ->
             AppCard(modifier = Modifier.contentWidth()) {
@@ -178,11 +178,11 @@ private fun HistoryList(
                     event.year?.let { year ->
                         val label = if (year < 0) stringResource(R.string.history_bce_year, -year.toLong())
                         else stringResource(R.string.history_year, year)
-                        Text(label, style = type.labelLarge, color = colors.primary)
+                        AppText(label, style = type.labelLarge, color = colors.primary)
                     }
-                    Text(event.text, style = type.bodyLarge)
+                    AppText(event.text, style = type.bodyLarge)
                     event.reference?.let { reference ->
-                        Text(
+                        AppText(
                             stringResource(R.string.history_page_reference, reference.name, reference.page),
                             style = type.bodySmall, color = colors.onSurfaceVariant,
                         )

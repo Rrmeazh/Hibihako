@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import io.hibihako.app.R
 import io.hibihako.app.ui.components.controls.AppDialog
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AppTextButton
 import io.hibihako.app.ui.components.controls.AppTextField
 import io.hibihako.app.ui.components.controls.ColorSwatch
@@ -110,7 +110,7 @@ internal fun ColorPickerDialog(
     val picker = rememberColorPicker(initialColor)
     AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(title)) },
+        title = { AppText(stringResource(title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScrollWithScrollbar(inOuterPadding = true),
@@ -122,11 +122,11 @@ internal fun ColorPickerDialog(
         },
         confirmButton = {
             AppTextButton(enabled = picker.color != null, onClick = { picker.color?.let(onConfirm) }) {
-                Text(stringResource(R.string.confirm))
+                AppText(stringResource(R.string.confirm))
             }
         },
         dismissButton = {
-            AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            AppTextButton(onClick = onDismiss) { AppText(stringResource(R.string.cancel)) }
         },
     )
 }
@@ -141,7 +141,7 @@ internal fun ColorPickerControls(picker: ColorPickerState) {
             value = picker.hex,
             onValueChange = picker::setHexValue,
             modifier = Modifier.fillMaxWidth().showKeyboardOnTextTap(),
-            label = { Text(stringResource(R.string.theme_color_hex)) },
+            label = { AppText(stringResource(R.string.theme_color_hex)) },
             leadingIcon = { ColorSwatch(Color(shownColor)) },
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
@@ -151,7 +151,7 @@ internal fun ColorPickerControls(picker: ColorPickerState) {
             ),
             isError = invalid,
             supportingText = if (invalid) {
-                { Text(stringResource(R.string.background_color_invalid)) }
+                { AppText(stringResource(R.string.background_color_invalid)) }
             } else null,
         )
         ColorWheel(
@@ -162,7 +162,7 @@ internal fun ColorPickerControls(picker: ColorPickerState) {
             onChange = { hue, saturation -> picker.updateColor(floatArrayOf(hue, saturation, hsv[2])) },
         )
         Column {
-            Text(
+            AppText(
                 stringResource(R.string.theme_color_brightness, (hsv[2] * 100).roundToInt()),
                 style = MaterialTheme.typography.bodyMedium,
             )

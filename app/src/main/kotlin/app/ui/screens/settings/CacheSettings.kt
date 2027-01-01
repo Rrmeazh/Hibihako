@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +25,7 @@ import io.hibihako.app.data.storage.AppCache
 import io.hibihako.app.data.storage.CacheKind
 import io.hibihako.app.data.storage.CacheUsage
 import io.hibihako.app.ui.components.controls.AppButton
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.MultiChoiceSettingSegments
 import io.hibihako.app.ui.components.controls.OptionLabel
 import io.hibihako.app.ui.components.controls.SettingsSection
@@ -75,11 +75,11 @@ internal fun CacheSettings(cache: AppCache) {
         ) { kind ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 OptionLabel(kind.label)
-                Text(size(bytes(kind)), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                AppText(size(bytes(kind)), style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
         if (usage?.incomplete == true) {
-            Text(
+            AppText(
                 stringResource(R.string.cache_incomplete),
                 modifier = Modifier.padding(horizontal = spacingLarge, vertical = spacingExtraSmall),
                 style = MaterialTheme.typography.bodySmall,
@@ -105,7 +105,7 @@ internal fun CacheSettings(cache: AppCache) {
                 }
             },
         ) {
-            Text(stringResource(if (clearing) R.string.cache_clearing else R.string.cache_clear))
+            AppText(stringResource(if (clearing) R.string.cache_clearing else R.string.cache_clear))
         }
     }
 }

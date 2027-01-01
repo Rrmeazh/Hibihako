@@ -39,7 +39,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -75,6 +74,7 @@ import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppIcon
 import io.hibihako.app.ui.components.controls.AppIconButton
 import io.hibihako.app.ui.components.controls.AppScaffold
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AppTextButton
 import io.hibihako.app.ui.components.controls.AutoSizeText
 import io.hibihako.app.ui.components.controls.verticalScrollbar
@@ -154,7 +154,7 @@ internal fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(spacingSmall),
                         ) {
                             AppIcon(Modifier.size(appIconSize))
-                            Text(
+                            AppText(
                                 text = homeTitle,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -227,7 +227,7 @@ internal fun HomeScreen(
                 if (filteredRecords.isEmpty() && (homeView != HomeView.Calendar || keyword.isNotEmpty())) {
                     Box(listModifier, contentAlignment = Alignment.Center) {
                         val message = if (keyword.isEmpty()) R.string.no_anniversaries else R.string.no_search_results
-                        Text(stringResource(message), color = colors.onSurfaceVariant)
+                        AppText(stringResource(message), color = colors.onSurfaceVariant)
                     }
                 } else if (homeView == HomeView.Calendar) {
                     AnniversaryCalendar(
@@ -286,7 +286,7 @@ private fun ViewMenu(selected: HomeView, onChangeView: (HomeView) -> Unit) {
                     HomeView.Calendar -> R.string.view_calendar
                 }
                 DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
+                    text = { AppText(stringResource(label)) },
                     leadingIcon = { Icon(view.icon(), contentDescription = null) },
                     trailingIcon = {
                         if (view == selected) {
@@ -359,7 +359,7 @@ private fun TagSelector(
                 if (selected == null || selected == untaggedFilterId) {
                     AutoSizeText(title, style)
                 } else {
-                    Text(title, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    AppText(title, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Icon(Icons.Default.ArrowDropDown, stringResource(R.string.filter_tags))
@@ -373,10 +373,10 @@ private fun TagSelector(
                         role = Role.Checkbox
                         toggleableState = ToggleableState(checked)
                     },
-                    text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = { AppText(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Checkbox(checked = checked, onCheckedChange = null) },
                     trailingIcon = {
-                        Text(count.toString(), Modifier.widthIn(min = tagCountMinWidth), textAlign = TextAlign.End)
+                        AppText(count.toString(), Modifier.widthIn(min = tagCountMinWidth), textAlign = TextAlign.End)
                     },
                     onClick = {
                         if (id == null) {

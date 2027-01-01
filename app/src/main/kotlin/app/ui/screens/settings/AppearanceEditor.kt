@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
 import io.hibihako.app.ui.components.controls.AppButton
 import io.hibihako.app.ui.components.controls.AppOutlinedButton
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.layout.contentHorizontalPadding
 import io.hibihako.app.ui.layout.contentWidth
 import io.hibihako.app.ui.layout.spacingMedium
@@ -77,7 +77,7 @@ internal fun AppearanceEditor(
             }
         },
     ) {
-        Text(
+        AppText(
             stringResource(hint),
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall,
@@ -88,7 +88,7 @@ internal fun AppearanceEditor(
             modifier = Modifier.fillMaxWidth(),
             enabled = enabled && canReset,
             onClick = onReset,
-        ) { Text(stringResource(resetLabel)) }
+        ) { AppText(stringResource(resetLabel)) }
     }
 }
 
@@ -109,10 +109,10 @@ internal fun AppearanceActions(
             enabled = enabled,
             modifier = Modifier.weight(1f),
         ) {
-            Text(stringResource(R.string.cancel))
+            AppText(stringResource(R.string.cancel))
         }
         AppButton(onClick = onSave, enabled = enabled && canSave, modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.save))
+            AppText(stringResource(R.string.save))
         }
     }
 }

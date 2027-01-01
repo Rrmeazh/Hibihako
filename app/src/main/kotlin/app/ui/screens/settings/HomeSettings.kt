@@ -6,7 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +24,7 @@ import io.hibihako.app.R
 import io.hibihako.app.data.preferences.ArrowDirection
 import io.hibihako.app.data.preferences.EventOrder
 import io.hibihako.app.ui.components.controls.AppDialog
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AppTextButton
 import io.hibihako.app.ui.components.controls.AppTextField
 import io.hibihako.app.ui.components.controls.SegmentedSetting
@@ -92,14 +92,14 @@ private fun HomeTitleSetting(title: String?, onSave: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     AppDialog(
         onDismissRequest = { editing = false },
-        title = { Text(label) },
+        title = { AppText(label) },
         text = {
             AppTextField(
                 value = name,
                 onValueChange = { name = it.copy(text = it.text.replace('\n', ' ').replace('\r', ' ')) },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = { Text(default) },
-                supportingText = { Text(stringResource(R.string.home_title_hint, default)) },
+                placeholder = { AppText(default) },
+                supportingText = { AppText(stringResource(R.string.home_title_hint, default)) },
             )
             LaunchedEffect(Unit) { focus.requestFocus() }
         },
@@ -107,10 +107,10 @@ private fun HomeTitleSetting(title: String?, onSave: (String) -> Unit) {
             AppTextButton(onClick = {
                 if (name.text != current) onSave(name.text)
                 editing = false
-            }) { Text(stringResource(R.string.save)) }
+            }) { AppText(stringResource(R.string.save)) }
         },
         dismissButton = {
-            AppTextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) }
+            AppTextButton(onClick = { editing = false }) { AppText(stringResource(R.string.cancel)) }
         },
     )
 }

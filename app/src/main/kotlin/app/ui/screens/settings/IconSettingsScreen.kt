@@ -15,7 +15,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +31,7 @@ import io.hibihako.app.data.storage.SquarePhotoCrop
 import io.hibihako.app.platform.AppShortcut
 import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppIcon
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.LocalAppIcon
 import io.hibihako.app.ui.components.controls.SettingControlRow
 import io.hibihako.app.ui.components.controls.SettingTextField
@@ -144,7 +144,7 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
                         )
                     }
                     if (restoreShortcut) {
-                        Text(
+                        AppText(
                             stringResource(R.string.shortcut_reset_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

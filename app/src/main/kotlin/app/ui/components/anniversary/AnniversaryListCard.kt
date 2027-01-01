@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +26,7 @@ import androidx.compose.ui.unit.TextUnit
 import io.hibihako.app.R
 import io.hibihako.app.rendering.card.countdownArrow
 import io.hibihako.app.ui.components.controls.AppCard
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.layout.badgeVerticalPadding
 import io.hibihako.app.ui.layout.eventDateStyle
 import io.hibihako.app.ui.layout.eventNameStyle
@@ -63,7 +63,7 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                 horizontalArrangement = Arrangement.spacedBy(spacingMedium),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                AppText(
                     userText(record.name),
                     modifier = Modifier.weight(1f),
                     style = nameStyle,
@@ -73,7 +73,7 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                     val padding = Modifier.badgePadding(spacingMedium, nameStyle.lineHeight)
                     val countdown = countdownText(distance)
                     if (distance == 0L) {
-                        Text(
+                        AppText(
                             countdown.value,
                             modifier = padding,
                             style = type.titleMedium,
@@ -85,9 +85,9 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                             horizontalArrangement = Arrangement.spacedBy(spacingExtraSmall),
                         ) {
                             if (countdown.prefix.isNotBlank()) {
-                                Text(countdown.prefix.trimEnd(), Modifier.alignByBaseline(), style = labelStyle, maxLines = 1)
+                                AppText(countdown.prefix.trimEnd(), Modifier.alignByBaseline(), style = labelStyle, maxLines = 1)
                             }
-                            Text(
+                            AppText(
                                 countdown.value,
                                 modifier = Modifier.alignByBaseline(),
                                 style = nameStyle,
@@ -95,7 +95,7 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                                 maxLines = 1,
                             )
                             if (countdown.suffix.isNotBlank()) {
-                                Text(countdown.suffix.trimStart(), Modifier.alignByBaseline(), style = labelStyle, maxLines = 1)
+                                AppText(countdown.suffix.trimStart(), Modifier.alignByBaseline(), style = labelStyle, maxLines = 1)
                             }
                         }
                     }
@@ -105,7 +105,7 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                 horizontalArrangement = Arrangement.spacedBy(spacingMedium),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                AppText(
                     record.date.format(dateFormatter()),
                     modifier = Modifier.weight(1f),
                     style = dateStyle,
@@ -140,7 +140,7 @@ private fun CountdownSurface(
 @Composable
 private fun AnniversaryTag(tag: String?, style: TextStyle) {
     val colors = anniversaryTagColors(tag)
-    Text(
+    AppText(
         tagLabel(tag),
         modifier = Modifier.widthIn(max = listCardMinWidth * tagWidthFraction)
             .background(colors.fill, CircleShape)

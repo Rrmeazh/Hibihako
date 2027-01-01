@@ -28,7 +28,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +56,8 @@ import io.hibihako.app.R
 import io.hibihako.app.ui.components.anniversary.AnniversaryCard
 import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppIconButton
+import io.hibihako.app.ui.components.controls.AppText
+import io.hibihako.app.ui.components.controls.fontText
 import io.hibihako.app.ui.components.controls.verticalScrollbar
 import io.hibihako.app.ui.layout.HomeLayout
 import io.hibihako.app.ui.layout.calendarHorizontalPadding
@@ -140,7 +141,7 @@ internal fun AnniversaryCalendar(
             }
             if (events.isEmpty()) {
                 item {
-                    Text(
+                    AppText(
                         stringResource(R.string.calendar_no_events),
                         modifier = firstRow,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -190,7 +191,7 @@ private fun MonthPanel(
                 AppIconButton(onClick = { onSelect(CalendarSelection(month.minusMonths(1))) }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.calendar_previous))
                 }
-                Text(
+                AppText(
                     month.format(dateFormatter(R.string.calendar_month)),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
@@ -203,7 +204,7 @@ private fun MonthPanel(
             Row(Modifier.fillMaxWidth()) {
                 val weekdayFormat = dateFormatter(R.string.calendar_weekday)
                 DayOfWeek.values().forEach { weekday ->
-                    Text(
+                    AppText(
                         weekdayFormat.format(weekday),
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
@@ -222,7 +223,7 @@ private fun MonthPanel(
                     years.forEach { year ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             YearDot(yearColors.getValue(year))
-                            Text(
+                            AppText(
                                 year.toString(),
                                 modifier = Modifier.padding(start = yearLabelGap),
                                 style = MaterialTheme.typography.labelMedium,
@@ -250,8 +251,9 @@ private fun CalendarDays(
     val monthDay = dateFormatter(R.string.calendar_month_day)
     val measurer = rememberTextMeasurer()
     // Measure once for all cells so one- and two-digit dates always use the same size.
-    val widest = remember(measurer, style) {
-        measurer.measure((10..31).joinToString("\n"), style).size.width
+    val sample = fontText(remember { (10..31).joinToString("\n") })
+    val widest = remember(measurer, style, sample) {
+        measurer.measure(sample, style).size.width
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
@@ -319,7 +321,7 @@ private fun CalendarDay(
                     .background(if (isToday) colors.primaryContainer else Color.Transparent, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                AppText(
                     day.toString(),
                     style = style,
                     maxLines = 1,

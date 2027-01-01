@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -126,11 +127,13 @@ internal fun AnniversaryCardPreview(
 @Composable
 private fun ScrollingCardLine(line: CardMarquee, viewport: Float) {
     val frame = with(LocalDensity.current) {
-        Modifier.offset(y = line.top.toDp())
+        // Expand the marquee clip without moving the text baseline.
+        Modifier.offset(y = (line.top - line.paddingTop).toDp())
             .width(viewport.toDp())
-            .height(line.text.height.toDp())
             .basicMarquee(iterations = Int.MAX_VALUE)
             .width(line.text.width.toDp())
+            .padding(top = line.paddingTop.toDp(), bottom = line.paddingBottom.toDp())
+            .height(line.text.height.toDp())
     }
     Spacer(frame.drawBehind { drawIntoCanvas { line.text.draw(it.nativeCanvas) } })
 }

@@ -21,6 +21,7 @@ import io.hibihako.app.rendering.card.CardMode
 import io.hibihako.app.rendering.card.CardSpacing
 import io.hibihako.app.rendering.card.CountdownStrip
 import io.hibihako.app.rendering.card.ListCountdownShape
+import io.hibihako.app.ui.components.controls.fontText
 
 // 仅集中自定义尺寸。dp 为界面尺寸，sp 为字号和行高，Fraction 为占比。
 
@@ -51,7 +52,7 @@ internal fun titleControlHeight(): Dp {
     val style = MaterialTheme.typography.titleLarge
     // Include fallback font metrics without changing bar height when switching tags.
     val sample = stringResource(R.string.date_wheel_value, 0, stringResource(R.string.date_wheel_day))
-    val measured = rememberTextMeasurer().measure(sample, style).size.height
+    val measured = rememberTextMeasurer().measure(fontText(sample), style).size.height
     return with(LocalDensity.current) {
         val lineHeight = maxOf(style.lineHeight.roundToPx(), measured)
         maxOf(controlHeight.roundToPx(), lineHeight + 2 * spacingExtraSmall.roundToPx()).toDp()

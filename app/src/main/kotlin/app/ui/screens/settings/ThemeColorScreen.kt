@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +31,7 @@ import io.hibihako.app.data.preferences.Appearance
 import io.hibihako.app.data.preferences.ThemeColorSource
 import io.hibihako.app.ui.components.anniversary.ExampleAnniversaryCard
 import io.hibihako.app.ui.components.controls.AppOutlinedButton
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AutoSizeText
 import io.hibihako.app.ui.components.pickers.ColorPickerControls
 import io.hibihako.app.ui.components.pickers.formatHexColor
@@ -84,7 +84,7 @@ internal fun ThemeColorScreen(
                 },
             ) {
                 val label = if (wallpaperAvailable) R.string.theme_color_wallpaper else R.string.theme_color_wallpaper_unavailable
-                Text(stringResource(label))
+                AppText(stringResource(label))
             }
         }
     }

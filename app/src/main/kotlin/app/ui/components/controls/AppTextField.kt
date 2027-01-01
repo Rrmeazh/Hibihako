@@ -11,7 +11,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +54,7 @@ internal fun AppTextField(
         modifier = modifier,
         enabled = enabled,
         singleLine = true,
+        visualTransformation = fontTransformation(),
         textStyle = MaterialTheme.typography.bodyLarge,
         label = label,
         placeholder = placeholder,
@@ -81,6 +81,7 @@ internal fun AppTextField(
         onValueChange = onValueChange,
         modifier = modifier,
         singleLine = true,
+        visualTransformation = fontTransformation(),
         textStyle = MaterialTheme.typography.bodyLarge,
         placeholder = placeholder,
         supportingText = supportingText,
@@ -112,17 +113,17 @@ internal fun AppNoteField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.onFocusChanged { focused = it.isFocused },
-        visualTransformation = transformation,
+        visualTransformation = fontTransformation(transformation),
         enabled = enabled,
         textStyle = MaterialTheme.typography.bodyLarge,
-        placeholder = { Text(placeholder) },
+        placeholder = { AppText(placeholder) },
         colors = OutlinedTextFieldDefaults.colors(
             unfocusedBorderColor = Color.Transparent,
             disabledBorderColor = Color.Transparent,
             errorBorderColor = if (focused) MaterialTheme.colorScheme.error else Color.Transparent,
         ),
         isError = error != null,
-        supportingText = if (error != null) { { Text(error) } } else null,
+        supportingText = if (error != null) { { AppText(error) } } else null,
     )
 }
 
@@ -140,16 +141,17 @@ internal fun InlineNumberField(
         onValueChange = onValueChange,
         modifier = modifier,
         singleLine = true,
-        leadingIcon = { Text(label, Modifier.padding(start = spacingLarge)) },
+        visualTransformation = fontTransformation(),
+        leadingIcon = { AppText(label, Modifier.padding(start = spacingLarge)) },
         textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
-        placeholder = { Text(placeholder, Modifier.fillMaxWidth(), textAlign = TextAlign.End) },
+        placeholder = { AppText(placeholder, Modifier.fillMaxWidth(), textAlign = TextAlign.End) },
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Color.Transparent,
             unfocusedBorderColor = Color.Transparent,
             errorBorderColor = Color.Transparent,
         ),
         isError = error != null,
-        supportingText = if (error != null) { { Text(error) } } else null,
+        supportingText = if (error != null) { { AppText(error) } } else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
     )
 }
@@ -169,6 +171,7 @@ internal fun SettingTextField(
         modifier = modifier.semantics { contentDescription = label },
         enabled = enabled,
         singleLine = true,
+        visualTransformation = fontTransformation(),
         textStyle = MaterialTheme.typography.bodyLarge.copy(
             color = if (enabled) colors.primary else colors.disabledContentColor,
             textAlign = TextAlign.End,

@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +33,7 @@ import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppDialog
 import io.hibihako.app.ui.components.controls.AppIconButton
 import io.hibihako.app.ui.components.controls.AppScaffold
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AppTextButton
 import io.hibihako.app.ui.components.controls.AppTextField
 import io.hibihako.app.ui.components.controls.ContentTopBar
@@ -94,7 +94,7 @@ internal fun TagManagementScreen(
     ) { insets ->
         if (tags.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.no_custom_tags), color = colors.onSurfaceVariant)
+                AppText(stringResource(R.string.no_custom_tags), color = colors.onSurfaceVariant)
             }
         } else {
             val listState = rememberLazyListState()
@@ -118,11 +118,11 @@ internal fun TagManagementScreen(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
                             ) {
-                                Text(
+                                AppText(
                                     tagLabel(tag.name, distinguishDuplicates = true),
                                     style = MaterialTheme.typography.titleMedium,
                                 )
-                                Text(
+                                AppText(
                                     anniversaryCount(tagCounts[tag.id] ?: 0),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant,
@@ -169,7 +169,7 @@ internal fun TagManagementScreen(
         }
         AppDialog(
             onDismissRequest = { if (editable) closeEditor() },
-            title = { Text(stringResource(if (editingId == null) R.string.add_tag else R.string.rename_tag)) },
+            title = { AppText(stringResource(if (editingId == null) R.string.add_tag else R.string.rename_tag)) },
             text = {
                 AppTextField(
                     value = name,
@@ -178,20 +178,20 @@ internal fun TagManagementScreen(
                         if (status == TagEditStatus.Duplicate || status == TagEditStatus.Failed) onClearStatus()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.tag_name)) },
+                    label = { AppText(stringResource(R.string.tag_name)) },
                     enabled = editable,
                     isError = error != null,
-                    supportingText = error?.let { id -> { Text(stringResource(id)) } },
+                    supportingText = error?.let { id -> { AppText(stringResource(id)) } },
                 )
             },
             confirmButton = {
                 AppTextButton(
                     enabled = editable && normalized.isNotEmpty() && status != TagEditStatus.Duplicate,
                     onClick = { onSave(editingId, normalized) },
-                ) { Text(stringResource(R.string.save)) }
+                ) { AppText(stringResource(R.string.save)) }
             },
             dismissButton = {
-                AppTextButton(onClick = closeEditor, enabled = editable) { Text(stringResource(R.string.cancel)) }
+                AppTextButton(onClick = closeEditor, enabled = editable) { AppText(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -203,13 +203,13 @@ internal fun TagManagementScreen(
         }
         AppDialog(
             onDismissRequest = { if (editable) closeConfirmation() },
-            title = { Text(stringResource(R.string.delete_tag)) },
+            title = { AppText(stringResource(R.string.delete_tag)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacingSmall)) {
                     val label = tagLabel(tag.name, distinguishDuplicates = true)
-                    Text(stringResource(R.string.confirm_delete_tag, label, tagLabel(null)))
+                    AppText(stringResource(R.string.confirm_delete_tag, label, tagLabel(null)))
                     if (status == TagEditStatus.Failed) {
-                        Text(stringResource(R.string.tag_change_failed), color = colors.error)
+                        AppText(stringResource(R.string.tag_change_failed), color = colors.error)
                     }
                 }
             },
@@ -218,11 +218,11 @@ internal fun TagManagementScreen(
                     onClick = { onDelete(tag.id) },
                     enabled = editable,
                     destructive = true,
-                ) { Text(stringResource(R.string.delete)) }
+                ) { AppText(stringResource(R.string.delete)) }
             },
             dismissButton = {
                 AppTextButton(onClick = closeConfirmation, enabled = editable) {
-                    Text(stringResource(R.string.cancel))
+                    AppText(stringResource(R.string.cancel))
                 }
             },
         )

@@ -2,16 +2,16 @@ package io.hibihako.app.data.storage
 
 import android.content.Context
 import android.graphics.Typeface
-import android.graphics.fonts.Font
-import android.graphics.fonts.FontFamily
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
-import androidx.annotation.RequiresApi
 import io.hibihako.app.data.preferences.AppPreferences
+import io.hibihako.app.rendering.AppTypeface
+import io.hibihako.app.rendering.FallbackFont
 import java.io.File
 import java.io.IOException
 import java.io.Serializable
+import java.nio.channels.FileChannel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -25,12 +25,12 @@ internal data class FontSelection(
     val files get() = listOfNotNull(primary, fallback)
 }
 
-internal data class AppFonts(val selection: FontSelection, private val base: Typeface?) {
-    // Compose and the card renderer use the same face, including Android's synthesized bold.
-    val typeface: Typeface? = when {
+internal data class AppFonts(val selection: FontSelection, private val base: AppTypeface?) {
+    // Always start from both original faces, including when the preview toggles bold repeatedly.
+    val typeface = when {
         !selection.bold -> base
-        base == null -> Typeface.DEFAULT_BOLD
-        else -> Typeface.create(base, base.style or Typeface.BOLD)
+        base == null -> AppTypeface(Typeface.DEFAULT_BOLD)
+        else -> base.bold()
     }
 }
 
@@ -77,22 +77,16 @@ internal class AppFontStore(context: Context) {
         val files = selection.files.map { ref ->
             File(saved, ref.id).takeIf { it.isFile } ?: File(drafts, ref.id)
         }
-        val face = when {
-            files.isEmpty() -> null
-            files.size == 1 || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ->
-                requireNotNull(Typeface.Builder(files.first()).build())
-            else -> combinedTypeface(files[0], files[1])
-        }
-        AppFonts(selection, face)
-    }
-
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun combinedTypeface(primary: File, fallback: File): Typeface {
-        fun family(file: File) = FontFamily.Builder(Font.Builder(file).build()).build()
-        return Typeface.CustomFallbackBuilder(family(primary))
-            .addCustomFallback(family(fallback))
-            .setSystemFallback("sans-serif")
-            .build()
+        fun loadFace(file: File) = requireNotNull(Typeface.Builder(file).build())
+        if (files.isEmpty()) return@withContext AppFonts(selection, null)
+        val primary = loadFace(files.first())
+        val fallback = if (files.size == 2 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val glyphs = files.first().inputStream().channel.use { channel ->
+                primaryGlyphs(channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size()))
+            }
+            FallbackFont(loadFace(files[1]), glyphs)
+        } else null
+        AppFonts(selection, AppTypeface(primary, fallback))
     }
 
     // Until Save, selected files are only previews and may be discarded.

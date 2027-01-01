@@ -12,7 +12,6 @@ import androidx.compose.material3.MultiChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -35,7 +34,7 @@ internal fun SegmentedSetting(
     val label = stringResource(title)
     val style = MaterialTheme.typography.bodyLarge
     val measurer = rememberTextMeasurer()
-    val labelWidth = with(LocalDensity.current) { measurer.measure(label, style).size.width.toDp() }
+    val labelWidth = with(LocalDensity.current) { measurer.measure(fontText(label), style).size.width.toDp() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val contentWidth = maxWidth - spacingLarge * 2
         val available = contentWidth * (1 - appearanceOptionsFraction) - spacingSmall
@@ -45,7 +44,7 @@ internal fun SegmentedSetting(
             }
         } else {
             Column(Modifier.padding(horizontal = spacingLarge, vertical = spacingSmall)) {
-                Text(
+                AppText(
                     label,
                     style = style,
                     color = if (enabled) LocalContentColor.current else MaterialTheme.colorScheme.disabledContentColor,

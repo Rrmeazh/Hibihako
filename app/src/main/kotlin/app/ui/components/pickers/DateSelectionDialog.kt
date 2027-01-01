@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import io.hibihako.app.R
 import io.hibihako.app.ui.components.controls.AppDialog
 import io.hibihako.app.ui.components.controls.AppOutlinedButton
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AppTextButton
 import io.hibihako.app.ui.components.controls.verticalScrollWithScrollbar
 import io.hibihako.app.ui.layout.spacingExtraSmall
@@ -100,8 +100,8 @@ internal fun DateField(
         contentPadding = PaddingValues(horizontal = spacingLarge),
     ) {
         val style = MaterialTheme.typography.bodyLarge
-        Text(fieldName, color = MaterialTheme.colorScheme.onSurface, style = style)
-        Text(value, Modifier.weight(1f).padding(start = spacingSmall), style = style, textAlign = TextAlign.End)
+        AppText(fieldName, color = MaterialTheme.colorScheme.onSurface, style = style)
+        AppText(value, Modifier.weight(1f).padding(start = spacingSmall), style = style, textAlign = TextAlign.End)
     }
     if (choosingDate) {
         DateSelectionDialog(
@@ -120,17 +120,17 @@ private fun DateSelectionDialog(date: LocalDate, onSelect: (LocalDate) -> Unit, 
     val wheels = rememberDateWheelState(date)
     AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.edit_anniversary_date)) },
+        title = { AppText(stringResource(R.string.edit_anniversary_date)) },
         text = { DateWheels(wheels, Modifier.verticalScrollWithScrollbar(inOuterPadding = true)) },
         confirmButton = {
             AppTextButton(
                 enabled = wheels.selectedDate != null,
                 onClick = { wheels.selectedDate?.let(onSelect) },
             ) {
-                Text(stringResource(R.string.confirm))
+                AppText(stringResource(R.string.confirm))
             }
         },
-        dismissButton = { AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { AppTextButton(onClick = onDismiss) { AppText(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -192,7 +192,7 @@ internal fun DateWheels(
     ) {
         Row(Modifier.fillMaxWidth()) {
             for (label in listOf(yearLabel, monthLabel, dayLabel)) {
-                Text(label, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+                AppText(label, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
             }
         }
         Box(Modifier.fillMaxWidth()) {
@@ -246,7 +246,7 @@ private fun DateWheel(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                AppText(
                     value.toString(),
                     modifier = Modifier.clearAndSetSemantics {},
                     color = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,

@@ -11,7 +11,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
 import io.hibihako.app.ui.components.controls.AppDialog
 import io.hibihako.app.ui.components.controls.AppIconButton
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AppTextButton
 import io.hibihako.app.ui.components.controls.AppTextField
 import io.hibihako.app.ui.components.controls.HomeBottomSheet
@@ -64,23 +64,23 @@ internal fun AnniversaryEditorDialog(
         }
         AppDialog(
             onDismissRequest = { if (editable) cancelDeletion() },
-            title = { Text(stringResource(R.string.delete_anniversary)) },
+            title = { AppText(stringResource(R.string.delete_anniversary)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacingSmall)) {
-                    Text(stringResource(R.string.confirm_delete_anniversary, userText(record.name)))
+                    AppText(stringResource(R.string.confirm_delete_anniversary, userText(record.name)))
                     if (editStatus == EditStatus.Failed) {
-                        Text(stringResource(R.string.delete_failed), color = MaterialTheme.colorScheme.error)
+                        AppText(stringResource(R.string.delete_failed), color = MaterialTheme.colorScheme.error)
                     }
                 }
             },
             confirmButton = {
                 AppTextButton(onClick = onDelete, enabled = editable, destructive = true) {
-                    Text(stringResource(R.string.delete))
+                    AppText(stringResource(R.string.delete))
                 }
             },
             dismissButton = {
                 AppTextButton(onClick = cancelDeletion, enabled = editable) {
-                    Text(stringResource(R.string.cancel))
+                    AppText(stringResource(R.string.cancel))
                 }
             },
         )
@@ -94,7 +94,7 @@ internal fun AnniversaryEditorDialog(
         AppTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text(stringResource(R.string.anniversary_name)) },
+            label = { AppText(stringResource(R.string.anniversary_name)) },
             modifier = Modifier.fillMaxWidth(),
             enabled = editable,
         )
@@ -102,8 +102,8 @@ internal fun AnniversaryEditorDialog(
             AppTextField(
                 value = tag,
                 onValueChange = { tag = it },
-                label = { Text(stringResource(R.string.anniversary_tag)) },
-                placeholder = { Text(tagLabel(null)) },
+                label = { AppText(stringResource(R.string.anniversary_tag)) },
+                placeholder = { AppText(tagLabel(null)) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = editable,
                 trailingIcon = {
@@ -122,7 +122,7 @@ internal fun AnniversaryEditorDialog(
             DropdownMenu(expanded = choosingTag, onDismissRequest = { choosingTag = false }) {
                 (listOf(null) + tags).forEach { option ->
                     DropdownMenuItem(
-                        text = { Text(tagLabel(option, distinguishDuplicates = true)) },
+                        text = { AppText(tagLabel(option, distinguishDuplicates = true)) },
                         onClick = {
                             tag = option.orEmpty()
                             choosingTag = false
@@ -132,7 +132,7 @@ internal fun AnniversaryEditorDialog(
             }
         }
         if (editStatus == EditStatus.Failed) {
-            Text(stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
+            AppText(stringResource(R.string.save_failed), color = MaterialTheme.colorScheme.error)
         }
     }
     val actions: @Composable () -> Unit = {
@@ -152,11 +152,11 @@ internal fun AnniversaryEditorDialog(
                     enabled = editable,
                     destructive = true,
                 ) {
-                    Text(stringResource(R.string.delete))
+                    AppText(stringResource(R.string.delete))
                 }
             }
             AppTextButton(modifier = actionModifier, onClick = onDismiss, enabled = editable) {
-                Text(stringResource(R.string.cancel))
+                AppText(stringResource(R.string.cancel))
             }
             AppTextButton(
                 modifier = actionModifier,
@@ -166,7 +166,7 @@ internal fun AnniversaryEditorDialog(
                     selectedDate?.let { onSave(name.trim(), it, optionalTag) }
                 },
             ) {
-                Text(stringResource(R.string.save))
+                AppText(stringResource(R.string.save))
             }
         }
     }
@@ -179,7 +179,7 @@ internal fun AnniversaryEditorDialog(
     } else {
         AppDialog(
             onDismissRequest = { if (editable) onDismiss() },
-            title = { Text(stringResource(R.string.edit_anniversary)) },
+            title = { AppText(stringResource(R.string.edit_anniversary)) },
             text = {
                 Column(
                     modifier = Modifier.verticalScrollWithScrollbar(inOuterPadding = true),

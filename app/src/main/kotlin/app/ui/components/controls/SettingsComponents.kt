@@ -22,7 +22,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -113,7 +112,7 @@ internal fun SettingsItem(
     ) {
         SettingLeadingIcon(leadingIcon, enabled)
         if (selectedValue == null) {
-            Text(label, Modifier.weight(1f), color = labelColor, style = MaterialTheme.typography.bodyLarge)
+            AppText(label, Modifier.weight(1f), color = labelColor, style = MaterialTheme.typography.bodyLarge)
         } else {
             BoxWithConstraints(Modifier.weight(1f)) {
                 val swatchWidth = if (swatch == null) 0.dp else colorSwatchSize + spacingSmall
@@ -123,7 +122,7 @@ internal fun SettingsItem(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacingMedium),
                 ) {
-                    Text(
+                    AppText(
                         label,
                         modifier = Modifier.widthIn(max = textWidth * settingsLabelWidthFraction),
                         color = labelColor,
@@ -135,7 +134,7 @@ internal fun SettingsItem(
                         horizontalArrangement = Arrangement.spacedBy(spacingSmall, Alignment.End),
                     ) {
                         if (swatch != null) ColorSwatch(swatch)
-                        Text(
+                        AppText(
                             selectedValue,
                             modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                             color = if (enabled) colors.primary else colors.disabledContentColor,
@@ -183,7 +182,7 @@ internal fun SettingControlRow(
         horizontalArrangement = Arrangement.spacedBy(if (leadingIcon == null) spacingSmall else spacingMedium),
     ) {
         SettingLeadingIcon(leadingIcon, enabled)
-        Text(
+        AppText(
             label,
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge,

@@ -1,9 +1,9 @@
 package io.hibihako.app.rendering.card
 
 import android.graphics.Bitmap
-import android.graphics.Typeface
 import androidx.compose.ui.graphics.Color
 import io.hibihako.app.data.storage.BackgroundImage
+import io.hibihako.app.rendering.AppTypeface
 
 internal data class AnniversaryBackground(val color: Int? = null, val photo: BackgroundImage? = null) {
     val isCustom: Boolean get() = color != null || photo != null
@@ -18,7 +18,7 @@ internal data class TagColors(val fill: Color, val text: Color)
 internal data class CardOptions(
     val dimensions: CardDimensions,
     val fonts: CardFontSizes,
-    val typeface: Typeface?,
+    val typeface: AppTypeface?,
     val title: HighlightedText,
     val isToday: Boolean,
     val countdownShape: CountdownShape,

@@ -14,7 +14,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +29,7 @@ import io.hibihako.app.R
 import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppDialog
 import io.hibihako.app.ui.components.controls.AppScaffold
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AppTextButton
 import io.hibihako.app.ui.components.controls.ContentTopBar
 import io.hibihako.app.ui.components.controls.SettingsItem
@@ -107,7 +107,7 @@ internal fun <T> SettingsChoices(
     val colors = MaterialTheme.colorScheme
     AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(title)) },
+        title = { AppText(stringResource(title)) },
         text = {
             Column(Modifier.selectableGroup().verticalScrollWithScrollbar(inOuterPadding = true)) {
                 options.forEach { option ->
@@ -123,7 +123,7 @@ internal fun <T> SettingsChoices(
                         horizontalArrangement = Arrangement.spacedBy(spacingMedium),
                     ) {
                         RadioButton(selected = option == selected, onClick = null, enabled = optionEnabled)
-                        Text(
+                        AppText(
                             label(option),
                             color = if (optionEnabled) colors.onSurface else colors.disabledContentColor,
                         )
@@ -132,7 +132,7 @@ internal fun <T> SettingsChoices(
             }
         },
         confirmButton = {
-            AppTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            AppTextButton(onClick = onDismiss) { AppText(stringResource(R.string.cancel)) }
         },
     )
 }

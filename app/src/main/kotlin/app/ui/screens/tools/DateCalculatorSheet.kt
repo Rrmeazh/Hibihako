@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import io.hibihako.app.R
 import io.hibihako.app.ui.components.controls.AppButton
 import io.hibihako.app.ui.components.controls.AppCard
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.HomeBottomSheet
 import io.hibihako.app.ui.components.controls.InlineNumberField
 import io.hibihako.app.ui.components.controls.SettingSegments
@@ -104,7 +104,7 @@ internal fun DateCalculatorSheet(today: LocalDate, onAdd: (LocalDate) -> Unit, o
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(stringResource(R.string.date_calculator_add))
+                        AppText(stringResource(R.string.date_calculator_add))
                     }
                 }
             }
@@ -134,7 +134,7 @@ private fun DirectionRow(selected: DateDirection, onSelect: (DateDirection) -> U
         Modifier.fillMaxWidth().selectableGroup().padding(horizontal = spacingLarge),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.date_calculator_direction), Modifier.weight(1f))
+        AppText(stringResource(R.string.date_calculator_direction), Modifier.weight(1f))
         DateDirection.entries.forEach { option ->
             Row(
                 Modifier.heightIn(min = OutlinedTextFieldDefaults.MinHeight)
@@ -143,7 +143,7 @@ private fun DirectionRow(selected: DateDirection, onSelect: (DateDirection) -> U
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = selected == option, onClick = null)
-                Text(stringResource(option.label), Modifier.padding(start = spacingSmall))
+                AppText(stringResource(option.label), Modifier.padding(start = spacingSmall))
             }
         }
     }
@@ -158,7 +158,7 @@ private fun CalculationResult(text: String) {
         color = colors.primaryContainer,
         contentColor = colors.onPrimaryContainer,
     ) {
-        Text(
+        AppText(
             text,
             modifier = Modifier.fillMaxWidth().padding(spacingLarge),
             style = MaterialTheme.typography.titleLarge,

@@ -3,12 +3,12 @@ package io.hibihako.app.ui.screens.share
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.SettingSegments
 import io.hibihako.app.ui.components.pickers.ColorPickerDialog
 import io.hibihako.app.ui.components.pickers.formatHexColor
@@ -33,7 +33,7 @@ internal fun AnniversaryColorPicker(
                 selected = null,
                 modifier = Modifier.fillMaxWidth(),
             ) { onColor(if (it == 0) themeColor else null) }
-            Text(
+            AppText(
                 stringResource(R.string.background_from_theme_hint, formatHexColor(themeColor)),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,

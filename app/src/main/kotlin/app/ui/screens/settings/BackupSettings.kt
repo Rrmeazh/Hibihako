@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import io.hibihako.app.ui.components.controls.AppDialog
 import io.hibihako.app.ui.components.controls.AppOutlinedButton
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.AppTextButton
 import io.hibihako.app.ui.components.controls.OptionLabel
 import io.hibihako.app.ui.components.controls.SettingsSection
@@ -87,7 +87,7 @@ internal fun BackupSettings(
             ) { OptionLabel(R.string.restore_backup) }
         }
         if (progress != null) {
-            Text(
+            AppText(
                 stringResource(progress),
                 modifier = Modifier.padding(horizontal = spacingLarge, vertical = spacingSmall),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -98,10 +98,10 @@ internal fun BackupSettings(
     if (status is BackupStatus.Ready) {
         AppDialog(
             onDismissRequest = onCancelRestore,
-            title = { Text(stringResource(R.string.restore_backup)) },
+            title = { AppText(stringResource(R.string.restore_backup)) },
             text = {
                 val tags = status.backup.tags.size
-                Text(
+                AppText(
                     stringResource(
                         R.string.confirm_restore_backup,
                         anniversaryCount(status.backup.anniversaries.size),
@@ -110,10 +110,10 @@ internal fun BackupSettings(
                 )
             },
             confirmButton = {
-                AppTextButton(onClick = onRestore) { Text(stringResource(R.string.restore)) }
+                AppTextButton(onClick = onRestore) { AppText(stringResource(R.string.restore)) }
             },
             dismissButton = {
-                AppTextButton(onClick = onCancelRestore) { Text(stringResource(R.string.cancel)) }
+                AppTextButton(onClick = onCancelRestore) { AppText(stringResource(R.string.cancel)) }
             },
         )
     }

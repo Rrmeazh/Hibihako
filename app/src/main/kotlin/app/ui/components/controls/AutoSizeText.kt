@@ -24,7 +24,7 @@ internal fun AutoSizeText(
     color: Color = LocalContentColor.current,
 ) {
     BasicText(
-        text = text,
+        text = fontText(text),
         style = style.copy(color = color, textAlign = TextAlign.Center),
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = optionMinFontSize, maxFontSize = style.fontSize),

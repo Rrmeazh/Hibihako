@@ -11,7 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +20,7 @@ import io.hibihako.app.R
 import io.hibihako.app.ui.components.controls.AppButton
 import io.hibihako.app.ui.components.controls.AppDialog
 import io.hibihako.app.ui.components.controls.AppOutlinedButton
+import io.hibihako.app.ui.components.controls.AppText
 import io.hibihako.app.ui.components.controls.OptionLabel
 import io.hibihako.app.ui.layout.controlHeight
 import io.hibihako.app.ui.layout.spacingLarge
@@ -40,7 +40,7 @@ internal fun UpdateAvailableDialog(
     AppDialog(
         onDismissRequest = onDismiss,
         outlined = true,
-        title = { Text(stringResource(R.string.update_available), modifier = Modifier.fillMaxWidth()) },
+        title = { AppText(stringResource(R.string.update_available), modifier = Modifier.fillMaxWidth()) },
         text = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -49,7 +49,7 @@ internal fun UpdateAvailableDialog(
             ) {
                 @Composable
                 fun Version(value: String, color: Color) {
-                    Text(
+                    AppText(
                         stringResource(R.string.release_version, value.trimStart('v', 'V')),
                         modifier = Modifier.weight(1f, fill = false).basicMarquee(),
                         style = MaterialTheme.typography.titleLarge,

@@ -39,6 +39,7 @@ import io.hibihako.app.data.preferences.Appearance
 import io.hibihako.app.data.preferences.ArrowDirection
 import io.hibihako.app.data.preferences.ThemeColorSource
 import io.hibihako.app.data.preferences.ThemeMode
+import io.hibihako.app.rendering.AppTypeface
 import io.hibihako.app.rendering.forWeight
 import io.hibihako.app.ui.layout.outlineWidth
 
@@ -145,7 +146,8 @@ private fun wallpaperColorScheme(dark: Boolean): ColorScheme {
     return colors
 }
 
-internal val LocalAppTypeface = staticCompositionLocalOf<Typeface?> { null }
+internal val LocalAppTypeface = staticCompositionLocalOf<AppTypeface?> { null }
+internal val LocalFallbackFamily = staticCompositionLocalOf<FontFamily?> { null }
 internal val baseTypography = Typography()
 
 // FontFamily(typeface) always returns the same face, even for an explicit fontWeight.
@@ -159,13 +161,18 @@ private class AppFont(val face: Typeface, override val weight: FontWeight) :
     }
 }
 
+private fun Typeface.family(): FontFamily {
+    val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
+    return FontFamily(weights.map { AppFont(forWeight(it), it) })
+}
+
 @Composable
-internal fun AppFontTheme(typeface: Typeface?, content: @Composable () -> Unit) {
+internal fun AppFontTheme(typeface: AppTypeface?, content: @Composable () -> Unit) {
+    val fallback = remember(typeface) { typeface?.fallback?.face?.family() }
     val typography = remember(typeface) {
         val base = baseTypography
         if (typeface == null) return@remember base
-        val weights = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
-        val family = FontFamily(weights.map { AppFont(typeface.forWeight(it), it) })
+        val family = typeface.primary.family()
         base.copy(
             displayLarge = base.displayLarge.copy(fontFamily = family),
             displayMedium = base.displayMedium.copy(fontFamily = family),
@@ -184,7 +191,7 @@ internal fun AppFontTheme(typeface: Typeface?, content: @Composable () -> Unit) 
             labelSmall = base.labelSmall.copy(fontFamily = family),
         )
     }
-    CompositionLocalProvider(LocalAppTypeface provides typeface) {
+    CompositionLocalProvider(LocalAppTypeface provides typeface, LocalFallbackFamily provides fallback) {
         MaterialTheme(typography = typography, content = content)
     }
 }
