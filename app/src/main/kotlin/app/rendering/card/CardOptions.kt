@@ -3,7 +3,7 @@ package io.hibihako.app.rendering.card
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import io.hibihako.app.data.storage.BackgroundImage
-import io.hibihako.app.rendering.AppTypeface
+import io.hibihako.app.rendering.font.AppTypeface
 
 internal data class AnniversaryBackground(val color: Int? = null, val photo: BackgroundImage? = null) {
     val isCustom: Boolean get() = color != null || photo != null

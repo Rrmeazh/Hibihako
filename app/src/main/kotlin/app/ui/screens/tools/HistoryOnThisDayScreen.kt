@@ -30,7 +30,7 @@ import io.hibihako.app.R
 import io.hibihako.app.data.history.HistoryEvent
 import io.hibihako.app.data.history.HistoryLanguage
 import io.hibihako.app.data.history.HistorySource
-import io.hibihako.app.platform.openLink
+import io.hibihako.app.platform.link.openLink
 import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppScaffold
 import io.hibihako.app.ui.components.controls.AppText

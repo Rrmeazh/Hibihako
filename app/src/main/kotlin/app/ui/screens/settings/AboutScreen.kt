@@ -22,7 +22,7 @@ import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
 import io.hibihako.app.data.update.UpdateResult
 import io.hibihako.app.data.update.hibihakoProjectUrl
-import io.hibihako.app.platform.openLink
+import io.hibihako.app.platform.link.openLink
 import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppIcon
 import io.hibihako.app.ui.components.controls.AppText

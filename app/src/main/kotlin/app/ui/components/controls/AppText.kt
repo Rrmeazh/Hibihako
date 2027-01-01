@@ -16,7 +16,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
-import io.hibihako.app.rendering.forEachFallbackRange
+import io.hibihako.app.rendering.font.forEachFallbackRange
 import io.hibihako.app.ui.theme.LocalAppTypeface
 import io.hibihako.app.ui.theme.LocalFallbackFamily
 import java.util.BitSet

@@ -23,7 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.hibihako.app.R
 import io.hibihako.app.data.update.UpdateDownload
 import io.hibihako.app.data.update.UpdateResult
-import io.hibihako.app.platform.openLink
+import io.hibihako.app.platform.link.openLink
 import io.hibihako.app.ui.components.controls.AppButton
 import io.hibihako.app.ui.components.controls.AppDialog
 import io.hibihako.app.ui.components.controls.AppText

@@ -14,9 +14,9 @@ import android.text.TextUtils
 import android.text.style.TypefaceSpan
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.graphics.withSave
-import io.hibihako.app.rendering.AppTypeface
-import io.hibihako.app.rendering.forEachFallbackRange
-import io.hibihako.app.rendering.forWeight
+import io.hibihako.app.rendering.font.AppTypeface
+import io.hibihako.app.rendering.font.forEachFallbackRange
+import io.hibihako.app.rendering.font.forWeight
 import kotlin.math.ceil
 
 // Use the same font runs for measuring, ellipsizing and drawing the card.

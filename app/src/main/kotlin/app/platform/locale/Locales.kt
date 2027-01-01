@@ -1,4 +1,4 @@
-package io.hibihako.app.platform
+package io.hibihako.app.platform.locale
 
 import java.util.Locale
 

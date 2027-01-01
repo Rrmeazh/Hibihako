@@ -28,7 +28,7 @@ import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
 import io.hibihako.app.data.storage.BackgroundPhoto
 import io.hibihako.app.data.storage.SquarePhotoCrop
-import io.hibihako.app.platform.AppShortcut
+import io.hibihako.app.platform.shortcut.AppShortcut
 import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppIcon
 import io.hibihako.app.ui.components.controls.AppText

@@ -45,7 +45,7 @@ import io.hibihako.app.data.database.AnniversaryStyle
 import io.hibihako.app.data.storage.BackgroundImage
 import io.hibihako.app.data.storage.BackgroundPhoto
 import io.hibihako.app.data.storage.SquarePhotoCrop
-import io.hibihako.app.platform.ShareImageExporter
+import io.hibihako.app.platform.share.ShareImageExporter
 import io.hibihako.app.rendering.card.AnniversaryBackground
 import io.hibihako.app.rendering.card.renderShareExport
 import io.hibihako.app.ui.components.anniversary.AnniversaryCardPreview

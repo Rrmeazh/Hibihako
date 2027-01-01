@@ -40,8 +40,8 @@ import io.hibihako.app.data.preferences.Appearance
 import io.hibihako.app.data.preferences.ArrowDirection
 import io.hibihako.app.data.preferences.ThemeColorSource
 import io.hibihako.app.data.preferences.ThemeMode
-import io.hibihako.app.rendering.AppTypeface
-import io.hibihako.app.rendering.forWeight
+import io.hibihako.app.rendering.font.AppTypeface
+import io.hibihako.app.rendering.font.forWeight
 import io.hibihako.app.ui.layout.outlineWidth
 
 @Composable

@@ -1,4 +1,4 @@
-package io.hibihako.app.platform
+package io.hibihako.app.platform.share
 
 import android.content.ClipData
 import android.content.ContentValues

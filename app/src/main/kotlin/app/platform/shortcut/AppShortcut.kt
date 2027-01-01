@@ -1,4 +1,4 @@
-package io.hibihako.app.platform
+package io.hibihako.app.platform.shortcut
 
 import android.content.ComponentName
 import android.content.Context

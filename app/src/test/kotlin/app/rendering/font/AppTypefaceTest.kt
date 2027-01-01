@@ -1,4 +1,4 @@
-package io.hibihako.app.rendering
+package io.hibihako.app.rendering.font
 
 import androidx.compose.ui.text.font.FontWeight
 import org.junit.Assert.assertEquals

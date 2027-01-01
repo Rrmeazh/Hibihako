@@ -16,8 +16,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import io.hibihako.app.platform.AppShortcut
-import io.hibihako.app.platform.ShortcutState
+import io.hibihako.app.platform.shortcut.AppShortcut
+import io.hibihako.app.platform.shortcut.ShortcutState
 import io.hibihako.app.ui.layout.appIconBitmapSizePx
 import io.hibihako.app.ui.layout.appIconCornerPercent
 

@@ -7,8 +7,8 @@ import android.os.Build
 import android.provider.OpenableColumns
 import android.util.Log
 import io.hibihako.app.data.preferences.AppPreferences
-import io.hibihako.app.rendering.AppTypeface
-import io.hibihako.app.rendering.FallbackFont
+import io.hibihako.app.rendering.font.AppTypeface
+import io.hibihako.app.rendering.font.FallbackFont
 import java.io.File
 import java.io.IOException
 import java.io.Serializable

@@ -5,7 +5,7 @@ import android.text.Html
 import android.util.AtomicFile
 import io.hibihako.app.data.storage.AppCache
 import io.hibihako.app.data.update.hibihakoProjectUrl
-import io.hibihako.app.platform.usesTraditionalChinese
+import io.hibihako.app.platform.locale.usesTraditionalChinese
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection

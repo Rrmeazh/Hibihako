@@ -7,7 +7,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
 import io.hibihako.app.data.history.HistorySource
-import io.hibihako.app.platform.usesTraditionalChinese
+import io.hibihako.app.platform.locale.usesTraditionalChinese
 import io.hibihako.app.rendering.card.HighlightedText
 import java.time.format.DateTimeFormatter
 import java.util.Locale

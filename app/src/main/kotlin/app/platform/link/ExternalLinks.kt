@@ -1,4 +1,4 @@
-package io.hibihako.app.platform
+package io.hibihako.app.platform.link
 
 import android.content.ActivityNotFoundException
 import android.content.Context

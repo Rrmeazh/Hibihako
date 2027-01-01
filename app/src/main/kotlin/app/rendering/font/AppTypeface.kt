@@ -1,4 +1,4 @@
-package io.hibihako.app.rendering
+package io.hibihako.app.rendering.font
 
 import android.graphics.Typeface
 import android.os.Build
