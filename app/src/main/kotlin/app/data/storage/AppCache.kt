@@ -24,6 +24,7 @@ internal class AppCache(
 ) {
     companion object {
         const val shares = "shared_images"
+        const val camera = "camera"
         const val updates = "updates"
         const val fonts = "fonts"
         const val restorePrefix = "restore-"
@@ -31,7 +32,11 @@ internal class AppCache(
         private val active = ConcurrentHashMap.newKeySet<File>()
 
         // Register drafts before making them visible to a scan, even while awaiting user input.
-        suspend fun createDraft(create: () -> File): File = mutex.withLock { create().also(active::add) }
+        suspend fun createDraft(create: () -> File): File = mutex.withLock { create().also(::retain) }
+
+        fun retain(file: File) {
+            active.add(file)
+        }
 
         fun release(file: File) {
             active.remove(file)
@@ -78,7 +83,8 @@ internal class AppCache(
 
             children(cacheDir).forEach { file ->
                 val share = file.name == shares
-                val temporary = share || file.name == updates || file.name == fonts || file.name.startsWith(restorePrefix)
+                val temporary = share || file.name == camera || file.name == updates ||
+                    file.name == fonts || file.name.startsWith(restorePrefix)
                 visit(file, if (share) CacheKind.Shares else CacheKind.Other, temporary)
             }
             if (!startup) {

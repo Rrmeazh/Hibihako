@@ -39,6 +39,26 @@ class AppCacheTest {
     }
 
     @Test
+    fun cameraCleanupKeepsRestoredPreviewAndPendingRetake() = runBlocking {
+        val abandoned = sample("cache/camera/abandoned.jpg")
+        val preview = sample("cache/camera/preview.jpg")
+        val retake = AppCache.createDraft { sample("cache/camera/retake.jpg") }
+        AppCache.retain(preview)
+        try {
+            assertEquals(4L, cache.cleanAtStartup().removed)
+            assertFalse(abandoned.exists())
+            assertEquals(0L, cache.scan(setOf(CacheKind.Other)).removed)
+            assertTrue(preview.exists())
+            assertTrue(retake.exists())
+        } finally {
+            AppCache.release(retake)
+            AppCache.release(preview)
+        }
+        assertEquals(8L, cache.scan().sizes[CacheKind.Other])
+        assertEquals(8L, cache.scan(setOf(CacheKind.Other)).removed)
+    }
+
+    @Test
     fun reportsAllSourcesAndClearsOnlySelectedGroups() = runBlocking {
         val history = listOf(
             sample("files/history-baidu.json"), sample("files/history-xiaoxiao.json.bak"),

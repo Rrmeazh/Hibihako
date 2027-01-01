@@ -90,7 +90,7 @@
     <string name="shortcut_name">捷徑名稱</string>
     <string name="shortcut_reset_hint">現有捷徑也會還原為預設圖示，名稱維持不變。</string>
     <string name="shortcut_failed">無法儲存主畫面捷徑，請稍後再試</string>
-    <string name="icon_load_failed">無法讀取圖片，請重新選擇</string>
+    <string name="photo_load_failed">無法讀取圖片，請重新選擇</string>
     <string name="app_fonts">應用程式字型</string>
     <string name="primary_font">主要字型</string>
     <string name="fallback_font">備用字型</string>
@@ -251,6 +251,9 @@
     <string name="solid_background">純色</string>
     <string name="use_solid_background">選擇純色</string>
     <string name="use_photo_background">選擇圖片</string>
+    <string name="take_photo">拍照</string>
+    <string name="choose_from_gallery">從相簿選擇</string>
+    <string name="camera_failed">無法拍照，請再試一次或從相簿選擇</string>
     <string name="crop_background">裁切圖片</string>
     <string name="crop_background_preview">正方形裁切預覽</string>
     <string name="crop_background_hint">拖曳以調整位置</string>

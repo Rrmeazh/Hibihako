@@ -93,7 +93,7 @@
     <string name="shortcut_name">Shortcut name</string>
     <string name="shortcut_reset_hint">Your shortcut will revert to the default icon and keep its current name.</string>
     <string name="shortcut_failed">Couldn’t save the shortcut. Try again later.</string>
-    <string name="icon_load_failed">Couldn’t open this image. Choose another one.</string>
+    <string name="photo_load_failed">Couldn’t open this image. Choose another one.</string>
     <string name="app_fonts">Fonts</string>
     <string name="primary_font">Primary font</string>
     <string name="fallback_font">Fallback font</string>
@@ -261,6 +261,9 @@
     <string name="solid_background">Background color</string>
     <string name="use_solid_background">Color</string>
     <string name="use_photo_background">Photo</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="choose_from_gallery">Choose from gallery</string>
+    <string name="camera_failed">Couldn’t take a photo. Try again or choose one from your gallery.</string>
     <string name="crop_background">Crop photo</string>
     <string name="crop_background_preview">Square crop preview</string>
     <string name="crop_background_hint">Drag to reposition the photo.</string>

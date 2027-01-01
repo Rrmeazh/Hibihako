@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.hibihako.app.R
 import io.hibihako.app.data.backup.AnniversaryBackup
@@ -33,6 +34,7 @@ import io.hibihako.app.data.storage.BackgroundImage
 import io.hibihako.app.data.storage.BackgroundPhoto
 import io.hibihako.app.data.storage.BackgroundPhotoStore
 import io.hibihako.app.data.storage.FontSelection
+import io.hibihako.app.platform.camera.CameraCapture
 import io.hibihako.app.platform.reminder.ReminderScheduler
 import io.hibihako.app.rendering.card.AnniversaryBackground
 import io.hibihako.app.ui.state.BackupController
@@ -64,7 +66,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal class AnniversaryViewModel(application: Application) : AndroidViewModel(application) {
+internal class AnniversaryViewModel(application: Application, state: SavedStateHandle) : AndroidViewModel(application) {
     private val repository = AnniversaryRepository(AnniversaryDatabase.open(application))
     private val photos = BackgroundPhotoStore(application)
     private val preferences = AppPreferences(application)
@@ -93,6 +95,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
 
     val iconStore = AppIconStore(application)
+    val camera = CameraCapture(application, state, viewModelScope)
     val fontStore = AppFontStore(application, preferences, dataMutex)
 
     val cache = AppCache(application.cacheDir, application.filesDir) {
@@ -302,6 +305,7 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     }
 
     override fun onCleared() {
+        camera.clear()
         backups.discardPendingRestore()
     }
 }

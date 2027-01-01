@@ -7,7 +7,6 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +44,7 @@ import io.hibihako.app.data.database.AnniversaryStyle
 import io.hibihako.app.data.storage.BackgroundImage
 import io.hibihako.app.data.storage.BackgroundPhoto
 import io.hibihako.app.data.storage.SquarePhotoCrop
+import io.hibihako.app.platform.camera.CameraCapture
 import io.hibihako.app.platform.share.ShareImageExporter
 import io.hibihako.app.rendering.card.AnniversaryBackground
 import io.hibihako.app.rendering.card.renderShareExport
@@ -60,7 +60,7 @@ import io.hibihako.app.ui.components.controls.ContentTopBar
 import io.hibihako.app.ui.components.controls.OptionLabel
 import io.hibihako.app.ui.components.controls.SettingControlRow
 import io.hibihako.app.ui.components.controls.verticalScrollWithScrollbar
-import io.hibihako.app.ui.components.pickers.BackgroundCropDialog
+import io.hibihako.app.ui.components.pickers.rememberPhotoPicker
 import io.hibihako.app.ui.components.pickers.squarePhotoCropSaver
 import io.hibihako.app.ui.layout.appearanceOptionsFraction
 import io.hibihako.app.ui.layout.contentHorizontalPadding
@@ -79,6 +79,7 @@ private data class PreviewPhoto(val uri: String, val crop: SquarePhotoCrop, val 
 
 @Composable
 internal fun AnniversaryShareScreen(
+    camera: CameraCapture,
     record: AnniversaryCardData,
     today: LocalDate,
     background: AnniversaryBackground,
@@ -98,14 +99,18 @@ internal fun AnniversaryShareScreen(
     var customColor by rememberSaveable { mutableStateOf<Int?>(null) }
     var customUri by rememberSaveable { mutableStateOf<String?>(null) }
     var customCrop by rememberSaveable(stateSaver = squarePhotoCropSaver) { mutableStateOf(SquarePhotoCrop()) }
-    var cropUri by rememberSaveable { mutableStateOf<String?>(null) }
     var pickedPhoto by remember { mutableStateOf<PreviewPhoto?>(null) }
     var waitingForDocument by rememberSaveable { mutableStateOf(false) }
     var documentUri by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
 
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) cropUri = uri.toString()
+    val pickPhoto = rememberPhotoPicker(camera) { uri, photo ->
+        val selection = photo.selection ?: SquarePhotoCrop()
+        pickedPhoto = PreviewPhoto(uri.toString(), selection, photo)
+        customCrop = selection
+        customUri = uri.toString()
+        customColor = null
+        overrideBackground = true
     }
     val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         documentUri = uri?.toString()
@@ -309,9 +314,7 @@ internal fun AnniversaryShareScreen(
                     BackgroundActions(
                         enabled = !busy,
                         onColor = { showColorPicker = true },
-                        onPhoto = {
-                            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
+                        onPhoto = pickPhoto,
                     )
                     HorizontalDivider()
                     DetailStyleOptions(style, enabled = !busy, dividers = true) { style = it }
@@ -324,27 +327,13 @@ internal fun AnniversaryShareScreen(
         AnniversaryColorPicker(
             currentColor = shareBackground.color,
             onColor = {
+                camera.clear()
                 overrideBackground = true
                 customColor = it
                 customUri = null
                 showColorPicker = false
             },
             onDismiss = { showColorPicker = false },
-        )
-    }
-    cropUri?.let { uri ->
-        BackgroundCropDialog(
-            uri = Uri.parse(uri),
-            onCrop = { photo ->
-                val selection = photo.selection ?: SquarePhotoCrop()
-                pickedPhoto = PreviewPhoto(uri, selection, photo)
-                customCrop = selection
-                customUri = uri
-                customColor = null
-                overrideBackground = true
-                cropUri = null
-            },
-            onDismiss = { cropUri = null },
         )
     }
 }

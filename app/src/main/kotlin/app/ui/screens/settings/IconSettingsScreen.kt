@@ -3,9 +3,6 @@ package io.hibihako.app.ui.screens.settings
 import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import io.hibihako.app.R
 import io.hibihako.app.data.storage.BackgroundPhoto
 import io.hibihako.app.data.storage.SquarePhotoCrop
+import io.hibihako.app.platform.camera.CameraCapture
 import io.hibihako.app.platform.shortcut.AppShortcut
 import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppIcon
@@ -38,7 +36,7 @@ import io.hibihako.app.ui.components.controls.SettingTextField
 import io.hibihako.app.ui.components.controls.SettingsItem
 import io.hibihako.app.ui.components.controls.SettingsToggle
 import io.hibihako.app.ui.components.controls.rememberShortcutState
-import io.hibihako.app.ui.components.pickers.BackgroundCropDialog
+import io.hibihako.app.ui.components.pickers.rememberPhotoPicker
 import io.hibihako.app.ui.components.pickers.squarePhotoCropSaver
 import io.hibihako.app.ui.layout.appIconBitmapSizePx
 import io.hibihako.app.ui.layout.appIconSize
@@ -47,7 +45,7 @@ import io.hibihako.app.ui.layout.spacingLarge
 import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () -> Unit) {
+internal fun IconSettingsScreen(camera: CameraCapture, onSave: suspend (Bitmap?) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val saved = LocalAppIcon.current
     val status = rememberShortcutState()
@@ -56,11 +54,15 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
     var name by rememberSaveable(pinnedName) { mutableStateOf(pinnedName ?: defaultName) }
     var sync by rememberSaveable(pinnedName) { mutableStateOf(pinnedName != null) }
     var reset by rememberSaveable { mutableStateOf(false) }
-    var cropUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var selected by rememberSaveable { mutableStateOf<Uri?>(null) }
     var crop by rememberSaveable(stateSaver = squarePhotoCropSaver) { mutableStateOf(SquarePhotoCrop()) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { cropUri = it }
+    val pickPhoto = rememberPhotoPicker(camera) { uri, image ->
+        preview = image.preview.iconSize()
+        selected = uri
+        crop = image.selection ?: SquarePhotoCrop()
+        reset = false
+    }
 
     // Rebuild a pending preview after recreation without putting a bitmap in saved state.
     LaunchedEffect(selected) {
@@ -73,7 +75,7 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
             throw error
         } catch (_: Exception) {
             selected = null
-            Toast.makeText(context, R.string.icon_load_failed, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.photo_load_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -90,6 +92,7 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
         canSave = (changed || syncShortcut) && (!syncShortcut || label.isNotEmpty()),
         busy = selected != null && preview == null,
         onReset = {
+            camera.clear()
             reset = true
             selected = null
             preview = null
@@ -116,7 +119,7 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
                 SettingsItem(
                     label = stringResource(R.string.use_photo_background),
                     enabled = enabled,
-                    onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onClick = pickPhoto,
                 ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
                 HorizontalDivider()
                 val action = when {
@@ -154,20 +157,6 @@ internal fun IconSettingsScreen(onSave: suspend (Bitmap?) -> Unit, onBack: () ->
                 }
             }
         }
-    }
-
-    cropUri?.let { uri ->
-        BackgroundCropDialog(
-            uri = uri,
-            onCrop = { image ->
-                preview = image.preview.iconSize()
-                selected = uri
-                crop = image.selection ?: SquarePhotoCrop()
-                reset = false
-                cropUri = null
-            },
-            onDismiss = { cropUri = null },
-        )
     }
 }
 

@@ -129,7 +129,7 @@ internal fun BackgroundCropDialog(
                 } else {
                     Box(modifier = preview, contentAlignment = Alignment.Center) {
                         if (currentPhoto == null) CircularProgressIndicator()
-                        else AppText(stringResource(R.string.background_failed), color = MaterialTheme.colorScheme.error)
+                        else AppText(stringResource(R.string.photo_load_failed), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }

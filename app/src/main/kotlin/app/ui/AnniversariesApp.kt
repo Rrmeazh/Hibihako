@@ -176,6 +176,9 @@ private fun AnniversaryScreens(
         }
     }
 
+    LaunchedEffect(settingsPage, cardPage) {
+        if (settingsPage != SettingsPage.AppIcon && cardPage == null) viewModel.camera.clear()
+    }
     val reminderTarget by viewModel.reminderTarget.collectAsStateWithLifecycle()
     LaunchedEffect(reminderTarget, records) {
         val target = reminderTarget ?: return@LaunchedEffect
@@ -249,6 +252,7 @@ private fun AnniversaryScreens(
         }
     } else if (settingsPage == SettingsPage.AppIcon) {
         IconSettingsScreen(
+            camera = viewModel.camera,
             onSave = viewModel.iconStore::save,
             onBack = { settingsPage = SettingsPage.Main },
         )
@@ -386,6 +390,7 @@ private fun AnniversaryScreens(
         }
     } else if (cardPage != null && currentRecord != null) {
         AnniversaryShareScreen(
+            camera = viewModel.camera,
             record = currentRecord,
             today = today,
             background = background,
