@@ -15,6 +15,8 @@ internal data class HighlightedText(val value: String, val prefix: String = "", 
 
 internal data class TagColors(val fill: Color, val text: Color)
 
+internal data class ReminderDot(val color: Color, val description: String)
+
 internal data class CardOptions(
     val dimensions: CardDimensions,
     val fonts: CardFontSizes,
@@ -34,6 +36,7 @@ internal data class CardOptions(
     val tagColors: TagColors,
     val panelColor: Int,
     val panelTextColor: Int,
+    val reminderDot: ReminderDot? = null,
 ) {
-    val description get() = listOfNotNull(title.text, countdown.text, date, tag, brandName).joinToString(" ")
+    val description get() = listOfNotNull(title.text, countdown.text, date, tag, reminderDot?.description, brandName).joinToString(" ")
 }

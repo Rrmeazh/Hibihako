@@ -31,6 +31,7 @@ import io.hibihako.app.rendering.card.CardMode
 import io.hibihako.app.rendering.card.CardOptions
 import io.hibihako.app.rendering.card.CardRenderer
 import io.hibihako.app.rendering.card.CountdownShape
+import io.hibihako.app.rendering.card.ReminderDot
 import io.hibihako.app.rendering.card.TagColors
 import io.hibihako.app.rendering.card.countdownArrow
 import io.hibihako.app.ui.components.controls.LocalAppIcon
@@ -46,6 +47,7 @@ import io.hibihako.app.ui.text.tagLabel
 import io.hibihako.app.ui.text.userText
 import io.hibihako.app.ui.theme.LocalAppTypeface
 import io.hibihako.app.ui.theme.LocalFutureArrow
+import io.hibihako.app.ui.theme.reminderColor
 import java.time.LocalDate
 
 @Composable
@@ -59,12 +61,19 @@ internal fun anniversaryTagColors(tag: String?): TagColors {
 }
 
 @Composable
+internal fun AnniversaryCardData.reminderDot(today: LocalDate): ReminderDot? {
+    if (!hasUpcomingReminder(today)) return null
+    return ReminderDot(MaterialTheme.colorScheme.reminderColor, stringResource(R.string.reminder_on))
+}
+
+@Composable
 internal fun anniversaryCardOptions(
     record: AnniversaryCardData,
     today: LocalDate,
     background: AnniversaryBackground = AnniversaryBackground(),
     style: AnniversaryStyle = record.style,
     mode: CardMode = CardMode.Standard,
+    showReminder: Boolean = true,
 ): CardOptions {
     val compact = mode == CardMode.Compact
     val colors = MaterialTheme.colorScheme
@@ -92,6 +101,7 @@ internal fun anniversaryCardOptions(
         textColor = colors.onSurface.toArgb(),
         dateColor = colors.onSurfaceVariant.toArgb(),
         tagColors = anniversaryTagColors(record.tag),
+        reminderDot = if (showReminder && (compact || style.showTag)) record.reminderDot(today) else null,
         panelColor = colors.primaryContainer.toArgb(),
         panelTextColor = colors.onPrimaryContainer.toArgb(),
     )

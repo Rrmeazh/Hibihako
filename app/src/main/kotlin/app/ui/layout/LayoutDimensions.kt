@@ -61,6 +61,7 @@ internal fun titleControlHeight(): Dp {
 
 // 首页布局
 internal val listCardMinWidth = 340.dp
+internal val reminderDotSize = 8.dp
 internal const val tagWidthFraction = 0.38f
 internal val tagCountMinWidth = 24.dp
 
@@ -127,6 +128,7 @@ private fun cardDimensions(mode: CardMode): CardDimensions {
         tagPaddingFraction = if (compact) 0.05 else 0.0325,
         tagWidthFraction = 0.7f,
         tagHeightScale = 2f,
+        reminderDotScale = 0.7f,
         countdownScale = if (compact) 1.0 else 1.2,
         countdownSideFraction = 0.2,
         countdownHeightFraction = 0.56,

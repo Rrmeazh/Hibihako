@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.AndroidFont
@@ -93,6 +94,9 @@ internal fun HibihakoTheme(appearance: Appearance, dark: Boolean, content: @Comp
 }
 
 internal val LocalFutureArrow = staticCompositionLocalOf { ArrowDirection.Right }
+
+internal val ColorScheme.reminderColor: Color
+    get() = if (surface.luminance() < 0.5f) Color(0xFFFF8C86) else Color(0xFFD53936)
 
 private val ColorScheme.disabledButtonColor get() = onSurface.copy(alpha = 0.12f)
 internal val ColorScheme.disabledContentColor get() = onSurface.copy(alpha = 0.38f)

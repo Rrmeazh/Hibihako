@@ -11,6 +11,7 @@ import io.hibihako.app.data.database.AnniversaryRepository
 import io.hibihako.app.data.database.AnniversarySnapshot
 import io.hibihako.app.data.database.AnniversaryStyle
 import io.hibihako.app.data.database.TagEntity
+import io.hibihako.app.data.reminder.ReminderSettings
 import io.hibihako.app.data.storage.AppCache
 import io.hibihako.app.data.storage.BackgroundPhoto
 import io.hibihako.app.data.storage.BackgroundPhotoStore
@@ -83,6 +84,21 @@ internal class AnniversaryBackup(
                 writer.name("roundedCountdown").value(record.style.roundedCountdown)
                 writer.name("showTag").value(record.style.showTag)
                 writer.name("showBrand").value(record.style.showBrand)
+                if (record.reminder != ReminderSettings()) {
+                    with(record.reminder) {
+                        writer.name("reminder").beginObject()
+                        writer.name("enabled").value(enabled)
+                        writer.name("yearly").value(yearly)
+                        writer.name("milestones").value(milestones)
+                        writer.name("customEnabled").value(customEnabled)
+                        writer.name("customDays").beginArray()
+                        customDays.forEach { writer.value(it) }
+                        writer.endArray()
+                        writer.name("minuteOfDay").value(minuteOfDay)
+                        writer.endObject()
+                    }
+                }
+                record.lastReminderDay?.let { writer.name("lastReminderDay").value(it) }
                 writer.name("backgroundColor").value(record.backgroundColor)
                 writer.name("backgroundPhoto")
                 val photo = record.backgroundPhoto
@@ -202,6 +218,8 @@ internal class AnniversaryBackup(
         var tagId: Long? = null
         var note = ""
         var style = AnniversaryStyle()
+        var reminder = ReminderSettings()
+        var lastReminderDay: Long? = null
         var color: Int? = null
         var photo: File? = null
         reader.fields {
@@ -214,6 +232,8 @@ internal class AnniversaryBackup(
                 "roundedCountdown" -> style = style.copy(roundedCountdown = reader.nextBoolean())
                 "showTag" -> style = style.copy(showTag = reader.nextBoolean())
                 "showBrand" -> style = style.copy(showBrand = reader.nextBoolean())
+                "reminder" -> reminder = reader.readReminder()
+                "lastReminderDay" -> lastReminderDay = LocalDate.ofEpochDay(reader.readInteger()).toEpochDay()
                 "backgroundColor" -> color = reader.readOptional {
                     val value = reader.readInteger()
                     if (value !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) throw InvalidBackupException()
@@ -232,6 +252,8 @@ internal class AnniversaryBackup(
                 backgroundColor = color,
                 note = note,
                 style = style,
+                reminder = reminder,
+                lastReminderDay = lastReminderDay,
                 id = id ?: throw InvalidBackupException(),
             ),
             photo,
@@ -280,6 +302,29 @@ internal fun validateBackupLinks(tags: List<TagEntity>, anniversaries: List<Pend
             throw InvalidBackupException()
         }
     }
+}
+
+private suspend fun JsonReader.readReminder(): ReminderSettings {
+    var settings = ReminderSettings()
+    fields { key ->
+        when (key) {
+            "enabled" -> settings = settings.copy(enabled = nextBoolean())
+            "yearly" -> settings = settings.copy(yearly = nextBoolean())
+            "milestones" -> settings = settings.copy(milestones = nextBoolean())
+            "customEnabled" -> settings = settings.copy(customEnabled = nextBoolean())
+            "customDays" -> settings = settings.copy(customDays = readArray { readInt() }.distinct().sorted())
+            "minuteOfDay" -> settings = settings.copy(minuteOfDay = readInt())
+            else -> skipValue()
+        }
+    }
+    if (!settings.valid()) throw InvalidBackupException()
+    return settings
+}
+
+private fun JsonReader.readInt(): Int {
+    val value = readInteger()
+    if (value !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) throw InvalidBackupException()
+    return value.toInt()
 }
 
 private suspend inline fun JsonReader.fields(read: (String) -> Unit) {

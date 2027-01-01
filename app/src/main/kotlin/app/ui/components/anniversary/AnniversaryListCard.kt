@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
@@ -18,12 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import io.hibihako.app.R
+import io.hibihako.app.data.reminder.ReminderSettings
 import io.hibihako.app.rendering.card.countdownArrow
 import io.hibihako.app.ui.components.controls.AppCard
 import io.hibihako.app.ui.components.controls.AppText
@@ -32,6 +37,7 @@ import io.hibihako.app.ui.layout.eventDateStyle
 import io.hibihako.app.ui.layout.eventNameStyle
 import io.hibihako.app.ui.layout.listCardMinWidth
 import io.hibihako.app.ui.layout.listCountdownShape
+import io.hibihako.app.ui.layout.reminderDotSize
 import io.hibihako.app.ui.layout.rowVerticalPadding
 import io.hibihako.app.ui.layout.spacingExtraSmall
 import io.hibihako.app.ui.layout.spacingLarge
@@ -111,7 +117,19 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                     style = dateStyle,
                     color = colors.onSurfaceVariant,
                 )
-                AnniversaryTag(record.tag, labelStyle)
+                Row(
+                    modifier = Modifier.widthIn(max = listCardMinWidth * tagWidthFraction),
+                    horizontalArrangement = Arrangement.spacedBy(spacingExtraSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    record.reminderDot(today)?.let { dot ->
+                        Spacer(
+                            Modifier.size(reminderDotSize).background(dot.color, CircleShape)
+                                .semantics { contentDescription = dot.description },
+                        )
+                    }
+                    AnniversaryTag(record.tag, labelStyle)
+                }
             }
         }
     }
@@ -142,8 +160,7 @@ private fun AnniversaryTag(tag: String?, style: TextStyle) {
     val colors = anniversaryTagColors(tag)
     AppText(
         tagLabel(tag),
-        modifier = Modifier.widthIn(max = listCardMinWidth * tagWidthFraction)
-            .background(colors.fill, CircleShape)
+        modifier = Modifier.background(colors.fill, CircleShape)
             .badgePadding(spacingSmall, style.lineHeight),
         color = colors.text,
         style = style,
@@ -159,6 +176,7 @@ internal fun ExampleAnniversaryCard(today: LocalDate) {
         name = stringResource(R.string.theme_preview_event),
         date = today.plusDays(64),
         tag = stringResource(R.string.theme_preview_tag),
+        reminder = ReminderSettings(enabled = true, yearly = true),
     )
     AnniversaryCard(example, today)
 }

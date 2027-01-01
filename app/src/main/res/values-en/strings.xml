@@ -189,6 +189,27 @@
     <string name="search_anniversary">Search events</string>
     <string name="clear_search">Clear search</string>
     <string name="no_search_results">No matching events</string>
+    <string name="event_reminder">Event reminders</string>
+    <string name="reminder_yearly">Every anniversary</string>
+    <string name="reminder_milestones">Every 100 days</string>
+    <string name="reminder_custom">Custom days</string>
+    <string name="reminder_days">Days from event</string>
+    <string name="reminder_days_hint">Separate days with commas or spaces. For example, -7, 0, 100 means 7 days before, the day itself and 100 days after.</string>
+    <string name="reminder_days_error">Enter whole numbers separated by commas or spaces.</string>
+    <string name="reminder_time">Reminder time</string>
+    <string name="reminder_next">Next reminder on %1$s</string>
+    <string name="reminder_choose_rule">Choose at least one reminder rule.</string>
+    <string name="reminder_expired">All reminder dates have passed. Saving will turn reminders off.</string>
+    <string name="reminder_blocked">Notifications are off. You can save reminders, but you need to allow notifications to receive them.</string>
+    <string name="reminder_inexact">Reminders may arrive late without exact alarm access.</string>
+    <string name="reminder_allow_exact">Allow exact alarms</string>
+    <string name="reminder_notifications">Notification settings</string>
+    <string name="reminder_on">Reminders on</string>
+    <string name="reminder_combined">%1$s · %2$s</string>
+    <plurals name="reminder_anniversary">
+        <item quantity="one">%1$d year today</item>
+        <item quantity="other">%1$d years today</item>
+    </plurals>
     <string name="add_anniversary">Add event</string>
     <string name="back">Back</string>
     <string name="edit_anniversary">Edit event</string>

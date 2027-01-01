@@ -27,6 +27,7 @@ internal class CardDimensions(
     val tagPaddingFraction: Double,
     val tagWidthFraction: Float,
     val tagHeightScale: Float,
+    val reminderDotScale: Float,
     val countdownScale: Double,
     val countdownSideFraction: Double,
     val countdownHeightFraction: Double,

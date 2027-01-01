@@ -22,6 +22,7 @@ internal class BackupController(
     private val backup: AnniversaryBackup,
     private val scope: CoroutineScope,
     private val dataMutex: Mutex,
+    private val onRestored: suspend () -> Unit,
 ) {
     private val mutableStatus = MutableStateFlow<BackupStatus>(BackupStatus.Idle)
     val status = mutableStatus.asStateFlow()
@@ -45,7 +46,10 @@ internal class BackupController(
         val prepared = (mutableStatus.value as? BackupStatus.Ready)?.backup ?: return
         runBackup(BackupStatus.Restoring, R.string.backup_restore_failed) {
             try {
-                dataMutex.withLock { backup.restore(prepared) }
+                withContext(NonCancellable) {
+                    dataMutex.withLock { backup.restore(prepared) }
+                    onRestored()
+                }
                 BackupStatus.Message(R.string.backup_restored, restored = true)
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) { prepared.discard() }

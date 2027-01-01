@@ -185,6 +185,26 @@
     <string name="search_anniversary">搜尋事件</string>
     <string name="clear_search">清除搜尋內容</string>
     <string name="no_search_results">找不到符合條件的紀念日</string>
+    <string name="event_reminder">事件提醒</string>
+    <string name="reminder_yearly">週年提醒</string>
+    <string name="reminder_milestones">每 100 天</string>
+    <string name="reminder_custom">自訂天數</string>
+    <string name="reminder_days">提醒天數</string>
+    <string name="reminder_days_hint">請用逗號或空格分隔。例如 -7, 0, 100 分別代表提前 7 天、當天及 100 天後。</string>
+    <string name="reminder_days_error">請輸入整數，並以逗號或空格分隔</string>
+    <string name="reminder_time">提醒時間</string>
+    <string name="reminder_next">下次提醒：%1$s</string>
+    <string name="reminder_choose_rule">請至少選擇一種提醒方式</string>
+    <string name="reminder_expired">提醒日期皆已過，儲存後將關閉提醒。</string>
+    <string name="reminder_blocked">通知已關閉。可以儲存提醒，但須開啟通知才能收到提醒。</string>
+    <string name="reminder_inexact">未允許精準計時，提醒可能會延遲。</string>
+    <string name="reminder_allow_exact">允許精準計時</string>
+    <string name="reminder_notifications">通知設定</string>
+    <string name="reminder_on">提醒已開啟</string>
+    <string name="reminder_combined">%1$s · %2$s</string>
+    <plurals name="reminder_anniversary">
+        <item quantity="other">今天是 %1$d 週年</item>
+    </plurals>
     <string name="add_anniversary">新增紀念日</string>
     <string name="back">返回</string>
     <string name="edit_anniversary">編輯紀念日</string>

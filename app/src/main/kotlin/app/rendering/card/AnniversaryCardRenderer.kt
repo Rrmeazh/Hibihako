@@ -102,8 +102,11 @@ internal class CardRenderer(
         if (fonts == card.fonts) measured else TextRows(fonts)
     }
     private val tagPadding = scaled(dimensions.tagPaddingFraction)
+    private val dotSize = if (card.reminderDot == null) 0f else rows.tagSize * dimensions.reminderDotScale
+    private val dotSpace = dotSize + dotSize / 2
+    private val tagCenter = center + dotSpace / 2
     private val tag = card.tag?.let {
-        val maxWidth = minOf(contentWidth - 2 * tagPadding, width * dimensions.tagWidthFraction)
+        val maxWidth = minOf(contentWidth - 2 * tagPadding - dotSpace, width * dimensions.tagWidthFraction)
         CardText(it, card.typeface, card.tagColors.text.toArgb(), rows.tagSize, medium = true, maxWidth = maxWidth)
     }
     private val layout = with(rows) {
@@ -177,10 +180,14 @@ internal class CardRenderer(
             val radius = rows.tagHeight / 2
             paint.color = card.tagColors.fill.toArgb()
             drawRoundRect(
-                center - tagHalfWidth, tagTop, center + tagHalfWidth, tagTop + rows.tagHeight,
+                tagCenter - tagHalfWidth, tagTop, tagCenter + tagHalfWidth, tagTop + rows.tagHeight,
                 radius, radius, paint,
             )
-            tag.drawCentered(this, center, tagTop + radius)
+            tag.drawCentered(this, tagCenter, tagTop + radius)
+            card.reminderDot?.let {
+                paint.color = it.color.toArgb()
+                drawCircle(tagCenter - tagHalfWidth - dotSize, tagTop + radius, dotSize / 2, paint)
+            }
         }
         drawBrand?.invoke(this)
     }

@@ -176,6 +176,20 @@ private fun AnniversaryScreens(
         }
     }
 
+    val reminderTarget by viewModel.reminderTarget.collectAsStateWithLifecycle()
+    LaunchedEffect(reminderTarget, records) {
+        val target = reminderTarget ?: return@LaunchedEffect
+        val loaded = records ?: return@LaunchedEffect
+        viewModel.reminderTarget.value = null
+        if (loaded.any { it.id == target }) {
+            settingsPage = null
+            toolPage = null
+            editorDate = null
+            cardPage = null
+            closeSearch()
+            detailId = target
+        }
+    }
     LaunchedEffect(backupStatus) {
         val message = backupStatus as? BackupStatus.Message ?: return@LaunchedEffect
         if (message.restored) {
@@ -404,7 +418,7 @@ private fun AnniversaryScreens(
             initialDate = initialDate,
             tags = tagNames,
             editStatus = editStatus,
-            onSave = { name, date, tag -> viewModel.save(currentId, name, date, tag) },
+            onSave = { name, date, tag, reminder -> viewModel.save(currentId, name, date, tag, reminder) },
             onDelete = currentId?.let { id -> { viewModel.delete(id) } },
             onClearError = viewModel::clearEditStatus,
             onDismiss = {

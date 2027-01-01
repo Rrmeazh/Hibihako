@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import io.hibihako.app.data.storage.photoReferenceSize
 import kotlinx.coroutines.flow.Flow
 
@@ -35,7 +36,8 @@ internal interface AnniversaryDao {
         """
         SELECT anniversaries.id, anniversaries.name, anniversaries.epochDay, anniversaries.tagId, tags.name AS tag,
             anniversaries.backgroundColor, (anniversaries.backgroundPhoto IS NOT NULL) AS hasBackgroundPhoto,
-            anniversaries.note, anniversaries.roundedCountdown, anniversaries.showTag, anniversaries.showBrand
+            anniversaries.note, anniversaries.roundedCountdown, anniversaries.showTag, anniversaries.showBrand,
+            reminderEnabled, reminderYearly, reminderMilestones, reminderCustom, reminderDays, reminderMinute, lastReminderDay
         FROM anniversaries LEFT JOIN tags ON tags.id = anniversaries.tagId
         ORDER BY anniversaries.id
         """,
@@ -75,8 +77,20 @@ internal interface AnniversaryDao {
     @Insert
     suspend fun insertAnniversary(anniversary: AnniversaryEntity)
 
-    @Query("UPDATE anniversaries SET name = :name, epochDay = :epochDay, tagId = :tagId WHERE id = :id")
-    suspend fun updateAnniversary(id: Long, name: String, epochDay: Long, tagId: Long?): Int
+    @Update(entity = AnniversaryEntity::class)
+    suspend fun updateAnniversary(edit: AnniversaryEdit): Int
+
+    @Query(
+        """
+        SELECT id, name, epochDay, reminderEnabled, reminderYearly, reminderMilestones, reminderCustom,
+            reminderDays, reminderMinute, lastReminderDay
+        FROM anniversaries WHERE reminderEnabled = 1
+        """,
+    )
+    suspend fun scheduledAnniversaries(): List<ScheduledAnniversary>
+
+    @Query("UPDATE anniversaries SET lastReminderDay = :lastDay, reminderEnabled = :enabled WHERE id = :id")
+    suspend fun recordReminder(id: Long, lastDay: Long?, enabled: Boolean)
 
     @Query("DELETE FROM anniversaries WHERE id = :id")
     suspend fun deleteAnniversary(id: Long)

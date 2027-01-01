@@ -2,6 +2,7 @@ package io.hibihako.app.data.database
 
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.withTransaction
+import io.hibihako.app.data.reminder.ReminderSettings
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
@@ -67,7 +68,15 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
         check(dao.setNote(id, note) == 1) { "Anniversary $id no longer exists" }
     }
 
-    suspend fun save(id: Long?, name: String, date: LocalDate, tag: String?, defaultStyle: AnniversaryStyle) {
+    suspend fun save(
+        id: Long?,
+        name: String,
+        date: LocalDate,
+        tag: String?,
+        defaultStyle: AnniversaryStyle,
+        reminder: ReminderSettings,
+    ) {
+        require(reminder.valid())
         database.withTransaction {
             val tagId = tag?.let {
                 val inserted = dao.insertTag(TagEntity(name = it))
@@ -76,10 +85,10 @@ internal class AnniversaryRepository(private val database: AnniversaryDatabase) 
             val epochDay = date.toEpochDay()
             if (id == null) {
                 dao.insertAnniversary(
-                    AnniversaryEntity(name = name, epochDay = epochDay, tagId = tagId, style = defaultStyle),
+                    AnniversaryEntity(name = name, epochDay = epochDay, tagId = tagId, style = defaultStyle, reminder = reminder),
                 )
             } else {
-                check(dao.updateAnniversary(id, name, epochDay, tagId) == 1) {
+                check(dao.updateAnniversary(AnniversaryEdit(id, name, epochDay, tagId, reminder)) == 1) {
                     "Anniversary ${id} no longer exists"
                 }
             }

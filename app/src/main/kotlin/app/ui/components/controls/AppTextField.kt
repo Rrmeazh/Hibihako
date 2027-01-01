@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +65,31 @@ internal fun AppTextField(
         supportingText = supportingText,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
+    )
+}
+
+// Keep the label inside the row and use its indicator as the divider in a shared outline.
+@Composable
+internal fun GroupedTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    enabled: Boolean,
+    placeholder: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = enabled,
+        singleLine = true,
+        visualTransformation = fontTransformation(),
+        textStyle = MaterialTheme.typography.bodyLarge,
+        label = { AppText(label) },
+        placeholder = placeholder,
+        trailingIcon = trailingIcon,
+        colors = OutlinedTextFieldDefaults.colors(),
     )
 }
 

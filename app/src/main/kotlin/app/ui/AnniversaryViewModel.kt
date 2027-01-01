@@ -1,6 +1,7 @@
 package io.hibihako.app.ui
 
 import android.app.Application
+import android.app.NotificationManager
 import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
@@ -12,6 +13,7 @@ import io.hibihako.app.data.database.AnniversaryRepository
 import io.hibihako.app.data.database.AnniversaryStyle
 import io.hibihako.app.data.database.DuplicateTagNameException
 import io.hibihako.app.data.database.StoredAnniversary
+import io.hibihako.app.data.database.dataMutex
 import io.hibihako.app.data.history.HistoryLanguage
 import io.hibihako.app.data.history.HistoryOnThisDay
 import io.hibihako.app.data.history.HistorySource
@@ -22,6 +24,7 @@ import io.hibihako.app.data.preferences.EventOrder
 import io.hibihako.app.data.preferences.HomeView
 import io.hibihako.app.data.preferences.ThemeMode
 import io.hibihako.app.data.preferences.defaultExportResolution
+import io.hibihako.app.data.reminder.ReminderSettings
 import io.hibihako.app.data.storage.AppCache
 import io.hibihako.app.data.storage.AppFontStore
 import io.hibihako.app.data.storage.AppFonts
@@ -30,6 +33,7 @@ import io.hibihako.app.data.storage.BackgroundImage
 import io.hibihako.app.data.storage.BackgroundPhoto
 import io.hibihako.app.data.storage.BackgroundPhotoStore
 import io.hibihako.app.data.storage.FontSelection
+import io.hibihako.app.platform.reminder.ReminderScheduler
 import io.hibihako.app.rendering.card.AnniversaryBackground
 import io.hibihako.app.ui.state.BackupController
 import io.hibihako.app.ui.state.EditStatus
@@ -57,7 +61,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -66,11 +69,6 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     private val photos = BackgroundPhotoStore(application)
     private val preferences = AppPreferences(application)
     private val history = HistoryOnThisDay(application)
-
-    private companion object {
-        // Keep file references stable across cleanup, saves, backup and restore.
-        val dataMutex = Mutex()
-    }
 
     val eventOrder = preferences.eventOrder.stateIn(viewModelScope, SharingStarted.Eagerly, EventOrder.LatestFirst)
     val records = repository.records
@@ -140,7 +138,15 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     val homeView = preferences.homeView.stateIn(viewModelScope, SharingStarted.Eagerly, HomeView.Grid)
 
     val updates = UpdateController(application, viewModelScope, preferences, ::savePreference)
-    val backups = BackupController(AnniversaryBackup(application, repository, photos), viewModelScope, dataMutex)
+    val backups = BackupController(AnniversaryBackup(application, repository, photos), viewModelScope, dataMutex) {
+        ReminderScheduler.refresh(application, restored = true)
+    }
+
+    val reminderTarget = MutableStateFlow<Long?>(null)
+
+    fun refreshReminders() {
+        viewModelScope.launch { ReminderScheduler.refresh(getApplication()) }
+    }
 
     private val mutableEditStatus = MutableStateFlow(EditStatus.Idle)
     val editStatus = mutableEditStatus.asStateFlow()
@@ -256,14 +262,18 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         false
     }
 
-    fun save(id: Long?, name: String, date: LocalDate, tag: String?) {
-        changeAnniversary(EditStatus.Saved) { repository.save(id, name, date, tag, defaultStyle.value) }
+    fun save(id: Long?, name: String, date: LocalDate, tag: String?, reminder: ReminderSettings) {
+        changeAnniversary(EditStatus.Saved) {
+            repository.save(id, name, date, tag, defaultStyle.value, reminder)
+        }
     }
 
     fun delete(id: Long) {
         changeAnniversary(EditStatus.Deleted) {
             withContext(NonCancellable) {
                 photos.remove(repository.delete(id))
+                getApplication<Application>().getSystemService(NotificationManager::class.java)
+                    .cancel(id.toString(), R.drawable.ic_reminder)
             }
         }
     }
@@ -273,7 +283,10 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         mutableEditStatus.value = EditStatus.Working
         viewModelScope.launch {
             try {
-                dataMutex.withLock { change() }
+                withContext(NonCancellable) {
+                    dataMutex.withLock { change() }
+                    ReminderScheduler.refresh(getApplication())
+                }
                 mutableEditStatus.value = success
             } catch (error: CancellationException) {
                 throw error

@@ -154,7 +154,7 @@ internal fun AnniversaryShareScreen(
         backgroundPhotoFailed
     }
 
-    val options = anniversaryCardOptions(record, today, shareBackground, style)
+    val options = anniversaryCardOptions(record, today, shareBackground, style, showReminder = false)
     var previewSide by remember { mutableIntStateOf(0) }
     val exportResolution = maxOf(defaultResolution, shareBackground.photo?.pixelSize ?: 0)
     val invalidPhoto = overrideBackground && photoFailed
