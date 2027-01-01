@@ -182,7 +182,24 @@
     <plurals name="custom_tag_count">
         <item quantity="other">%1$d 个自定义标签</item>
     </plurals>
-    <string name="confirm_restore_backup">备份包含 %1$s和 %2$s。恢复后会替换当前的纪念日、标签及背景。</string>
+    <string name="backup_create">创建</string>
+    <string name="backup_events">纪念日与标签</string>
+    <string name="backup_settings">应用设置</string>
+    <string name="backup_fonts">字体与字体组合</string>
+    <string name="backup_settings_detail">外观、首页、卡片和历史数据源</string>
+    <string name="backup_custom_icon">自定义图标</string>
+    <string name="backup_default_icon">默认图标</string>
+    <string name="backup_counts">%1$s，%2$s</string>
+    <string name="backup_estimate">压缩前约 %1$s</string>
+    <string name="backup_estimating">正在估算大小…</string>
+    <string name="backup_estimate_failed">暂时无法估算大小</string>
+    <string name="confirm_restore_backup">恢复后，所选项目将替换本机对应数据，未选项目保持不变。</string>
+    <plurals name="backup_font_count">
+        <item quantity="other">%1$d 个字体文件</item>
+    </plurals>
+    <plurals name="backup_preset_count">
+        <item quantity="other">%1$d 个组合</item>
+    </plurals>
     <string name="backup_exporting">正在创建备份…</string>
     <string name="backup_reading">正在校验备份…</string>
     <string name="backup_restoring">正在恢复备份…</string>

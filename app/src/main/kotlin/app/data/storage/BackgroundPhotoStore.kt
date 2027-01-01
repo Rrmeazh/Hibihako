@@ -43,6 +43,8 @@ internal class BackgroundPhotoStore(private val context: Context) {
     fun openEncoded(reference: ByteArray): InputStream =
         resolve(reference)?.inputStream() ?: reference.inputStream()
 
+    fun encodedSize(reference: ByteArray): Long = resolve(reference)?.length() ?: reference.size.toLong()
+
     suspend fun importEncoded(source: File): ByteArray = withContext(Dispatchers.IO) {
         save { file -> source.copyTo(file) }
     }

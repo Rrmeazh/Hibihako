@@ -19,11 +19,20 @@ internal class AppIconStore(context: Context) {
     private val current = MutableStateFlow<Bitmap?>(null)
     val icon = current.asStateFlow()
 
+    fun encoded(): ByteArray? = try {
+        file.readFully()
+    } catch (error: FileNotFoundException) {
+        if (file.baseFile.exists()) throw error
+        null
+    }
+
+    fun snapshot(): Bitmap? = encoded()?.let {
+        BitmapFactory.decodeByteArray(it, 0, it.size) ?: throw IOException("Invalid saved icon")
+    }
+
     suspend fun load() = withContext(Dispatchers.IO) {
         current.value = try {
-            file.openRead().use { BitmapFactory.decodeStream(it) }
-        } catch (_: FileNotFoundException) {
-            null
+            snapshot()
         } catch (error: IOException) {
             Log.w("Hibihako", "Could not read custom icon", error)
             null

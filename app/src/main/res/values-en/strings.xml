@@ -175,7 +175,26 @@
         <item quantity="one">%1$d custom tag</item>
         <item quantity="other">%1$d custom tags</item>
     </plurals>
-    <string name="confirm_restore_backup">This backup contains %1$s and %2$s. Restoring it will replace all current events, tags, and backgrounds.</string>
+    <string name="backup_create">Create</string>
+    <string name="backup_events">Events and tags</string>
+    <string name="backup_settings">App settings</string>
+    <string name="backup_fonts">Fonts and presets</string>
+    <string name="backup_settings_detail">Appearance, home screen, cards and history sources</string>
+    <string name="backup_custom_icon">Custom icon</string>
+    <string name="backup_default_icon">Default icon</string>
+    <string name="backup_counts">%1$s, %2$s</string>
+    <string name="backup_estimate">About %1$s before compression</string>
+    <string name="backup_estimating">Estimating size…</string>
+    <string name="backup_estimate_failed">Size estimate unavailable</string>
+    <string name="confirm_restore_backup">Restoring will replace the selected data on this device. Unselected items will stay unchanged.</string>
+    <plurals name="backup_font_count">
+        <item quantity="one">%1$d font file</item>
+        <item quantity="other">%1$d font files</item>
+    </plurals>
+    <plurals name="backup_preset_count">
+        <item quantity="one">%1$d preset</item>
+        <item quantity="other">%1$d presets</item>
+    </plurals>
     <string name="backup_exporting">Creating backup…</string>
     <string name="backup_reading">Checking backup…</string>
     <string name="backup_restoring">Restoring backup…</string>

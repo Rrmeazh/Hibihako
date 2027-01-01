@@ -2,13 +2,14 @@ package io.hibihako.app.ui
 
 import android.app.Application
 import android.app.NotificationManager
+import android.graphics.Bitmap
 import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.hibihako.app.R
-import io.hibihako.app.data.backup.AnniversaryBackup
+import io.hibihako.app.data.backup.AppBackup
 import io.hibihako.app.data.database.AnniversaryDatabase
 import io.hibihako.app.data.database.AnniversaryRepository
 import io.hibihako.app.data.database.AnniversaryStyle
@@ -141,7 +142,9 @@ internal class AnniversaryViewModel(application: Application, state: SavedStateH
     val homeView = preferences.homeView.stateIn(viewModelScope, SharingStarted.Eagerly, HomeView.Grid)
 
     val updates = UpdateController(application, viewModelScope, preferences, ::savePreference)
-    val backups = BackupController(AnniversaryBackup(application, repository, photos), viewModelScope, dataMutex) {
+    val backups = BackupController(
+        AppBackup(application, repository, photos, preferences, iconStore, fontStore), viewModelScope, dataMutex,
+    ) {
         ReminderScheduler.refresh(application, restored = true)
     }
 
@@ -200,6 +203,8 @@ internal class AnniversaryViewModel(application: Application, state: SavedStateH
             }
         }
 
+    suspend fun saveIcon(icon: Bitmap?) = dataMutex.withLock { iconStore.save(icon) }
+
     fun setDefaultStyle(style: AnniversaryStyle) = savePreference { preferences.setDefaultStyle(style) }
 
     fun setExportResolution(value: Int) = savePreference { preferences.setExportResolution(value) }
@@ -229,7 +234,7 @@ internal class AnniversaryViewModel(application: Application, state: SavedStateH
     private fun savePreference(save: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                save()
+                dataMutex.withLock { save() }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

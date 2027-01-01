@@ -3,35 +3,22 @@ package io.hibihako.app.data.backup
 import android.content.Context
 import android.net.Uri
 import android.util.JsonReader
-import android.util.JsonToken
-import android.util.JsonWriter
-import android.util.MalformedJsonException
 import io.hibihako.app.data.database.AnniversaryEntity
-import io.hibihako.app.data.database.AnniversaryRepository
 import io.hibihako.app.data.database.AnniversarySnapshot
 import io.hibihako.app.data.database.AnniversaryStyle
 import io.hibihako.app.data.database.TagEntity
 import io.hibihako.app.data.reminder.ReminderSettings
-import io.hibihako.app.data.storage.AppCache
 import io.hibihako.app.data.storage.BackgroundPhoto
 import io.hibihako.app.data.storage.BackgroundPhotoStore
-import java.io.EOFException
 import java.io.File
 import java.io.IOException
-import java.io.InputStreamReader
-import java.nio.charset.CharacterCodingException
-import java.nio.file.Files
-import java.time.DateTimeException
 import java.time.LocalDate
 import java.util.Base64
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 
-private const val backupFormat = "hibihako"
-private const val backupVersion = 1
+internal const val backupFormat = "hibihako"
+internal const val backupVersion = 2
 private const val photoChunkSize = 48 * 1024
 
 internal class InvalidBackupException(cause: Exception? = null) :
@@ -39,31 +26,19 @@ internal class InvalidBackupException(cause: Exception? = null) :
 
 internal data class PendingAnniversary(val record: AnniversaryEntity, val photo: File?)
 
-internal class PreparedBackup(
-    private val directory: File,
-    val tags: List<TagEntity>,
-    val anniversaries: List<PendingAnniversary>,
-) {
-    fun discard() {
-        directory.deleteRecursively()
-        AppCache.release(directory)
-    }
-}
+internal data class PreparedEvents(val tags: List<TagEntity>, val anniversaries: List<PendingAnniversary>)
 
-internal class AnniversaryBackup(
-    private val context: Context,
-    private val repository: AnniversaryRepository,
-    private val photos: BackgroundPhotoStore,
-) {
-    suspend fun export(uri: Uri): Unit = withContext(Dispatchers.IO) {
-        val snapshot = repository.snapshot()
-        val output = context.contentResolver.openOutputStream(uri, "wt")
-            ?: throw IOException("Could not open backup destination")
-        JsonWriter(output.bufferedWriter()).use { writer ->
-            writer.setIndent("  ")
-            writer.beginObject()
-            writer.name("format").value(backupFormat)
-            writer.name("version").value(backupVersion)
+internal class AnniversaryBackup(private val context: Context, private val photos: BackgroundPhotoStore) {
+    suspend fun write(archive: BackupArchive, snapshot: AnniversarySnapshot) {
+        val paths = mutableMapOf<Long, String>()
+        for (record in snapshot.anniversaries) {
+            val photo = record.backgroundPhoto ?: continue
+            val extension = photos.openEncoded(photo).use { if (it.read() == 0x89) "png" else "jpg" }
+            val name = "backgrounds/${record.id}.$extension"
+            archive.entry(name, photos.encodedSize(photo)) { photos.openEncoded(photo) }
+            paths[record.id] = name
+        }
+        archive.json(eventsEntry) { writer ->
             writer.name("tags").beginArray()
             snapshot.tags.forEach { tag ->
                 writer.beginObject()
@@ -100,76 +75,15 @@ internal class AnniversaryBackup(
                 }
                 record.lastReminderDay?.let { writer.name("lastReminderDay").value(it) }
                 writer.name("backgroundColor").value(record.backgroundColor)
-                writer.name("backgroundPhoto")
-                val photo = record.backgroundPhoto
-                if (photo == null) writer.nullValue() else writePhoto(writer, photo)
+                writer.name("backgroundPhoto").value(paths[record.id])
                 writer.endObject()
             }
             writer.endArray()
-            writer.endObject()
         }
     }
 
-    private suspend fun writePhoto(writer: JsonWriter, reference: ByteArray) {
-        val encoder = Base64.getEncoder()
-        val chunk = ByteArray(photoChunkSize)
-        writer.beginArray()
-        photos.openEncoded(reference).use { input ->
-            while (true) {
-                currentCoroutineContext().ensureActive()
-                val size = input.read(chunk)
-                if (size < 0) break
-                writer.value(encoder.encodeToString(if (size == chunk.size) chunk else chunk.copyOf(size)))
-            }
-        }
-        writer.endArray()
-    }
-
-    suspend fun prepareRestore(uri: Uri): PreparedBackup {
-        // Keep ownership of the staging directory even if cancellation happens during an IO handoff.
-        var directory: File? = null
-        try {
-            return withContext(Dispatchers.IO) {
-                val staging = AppCache.createDraft {
-                    Files.createTempDirectory(context.cacheDir.toPath(), AppCache.restorePrefix).toFile()
-                }
-                directory = staging
-                val source = context.contentResolver.openInputStream(uri)
-                    ?: throw IOException("Could not open backup")
-                val reader = InputStreamReader(source, Charsets.UTF_8.newDecoder()).buffered()
-                JsonReader(reader).use { readBackup(it, staging) }
-            }
-        } catch (error: Throwable) {
-            withContext(NonCancellable + Dispatchers.IO) {
-                directory?.let {
-                    it.deleteRecursively()
-                    AppCache.release(it)
-                }
-            }
-            throw when (error) {
-                is EOFException, is CharacterCodingException, is MalformedJsonException, is IllegalStateException,
-                is NumberFormatException, is DateTimeException -> InvalidBackupException(error as Exception)
-                else -> error
-            }
-        }
-    }
-
-    suspend fun restore(backup: PreparedBackup) = withContext(NonCancellable) {
-        val importedPhotos = mutableListOf<ByteArray>()
-        val previousPhotos = try {
-            val records = backup.anniversaries.map { item ->
-                val reference = item.photo?.let { photos.importEncoded(it).also(importedPhotos::add) }
-                item.record.copy(backgroundPhoto = reference)
-            }
-            repository.replaceAll(AnniversarySnapshot(backup.tags, records))
-        } catch (error: Exception) {
-            importedPhotos.forEach { photos.remove(it) }
-            throw error
-        }
-        previousPhotos.forEach { photos.remove(it) }
-    }
-
-    private suspend fun readBackup(reader: JsonReader, directory: File): PreparedBackup {
+    // Legacy JSON embeds Base64 chunks. ZIP records reference checked, staged files.
+    suspend fun read(reader: JsonReader, directory: File, files: MutableMap<String, File>? = null): PreparedEvents {
         var format: String? = null
         var version: Long? = null
         var tags: List<TagEntity>? = null
@@ -182,20 +96,20 @@ internal class AnniversaryBackup(
                 }
                 "version" -> {
                     version = reader.readInteger()
-                    if (version != backupVersion.toLong()) throw InvalidBackupException()
+                    if (version != 1L) throw InvalidBackupException()
                 }
                 "tags" -> tags = reader.readArray { readTag(reader) }
-                "anniversaries" -> anniversaries = reader.readArray { readAnniversary(reader, directory) }
+                "anniversaries" -> anniversaries = reader.readArray { readAnniversary(reader, directory, files) }
                 else -> reader.skipValue()
             }
         }
-        if (format != backupFormat || version == null || reader.peek() != JsonToken.END_DOCUMENT) {
+        if (files == null && (format != backupFormat || version == null)) {
             throw InvalidBackupException()
         }
         val restoredTags = tags ?: throw InvalidBackupException()
         val restoredAnniversaries = anniversaries ?: throw InvalidBackupException()
         validateBackupLinks(restoredTags, restoredAnniversaries)
-        return PreparedBackup(directory, restoredTags, restoredAnniversaries)
+        return PreparedEvents(restoredTags, restoredAnniversaries)
     }
 
     private suspend fun readTag(reader: JsonReader): TagEntity {
@@ -211,7 +125,11 @@ internal class AnniversaryBackup(
         return TagEntity(name ?: throw InvalidBackupException(), id ?: throw InvalidBackupException())
     }
 
-    private suspend fun readAnniversary(reader: JsonReader, directory: File): PendingAnniversary {
+    private suspend fun readAnniversary(
+        reader: JsonReader,
+        directory: File,
+        files: MutableMap<String, File>?,
+    ): PendingAnniversary {
         var id: Long? = null
         var name: String? = null
         var date: LocalDate? = null
@@ -239,11 +157,24 @@ internal class AnniversaryBackup(
                     if (value !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) throw InvalidBackupException()
                     value.toInt()
                 }
-                "backgroundPhoto" -> photo = reader.readOptional { readPhoto(reader, directory) }
+                "backgroundPhoto" -> photo = reader.readOptional {
+                    if (files == null) readPhoto(reader, directory) else {
+                        val path = reader.readText()
+                        if (!path.startsWith("backgrounds/")) throw InvalidBackupException()
+                        files.remove(path) ?: throw InvalidBackupException()
+                    }
+                }
                 else -> reader.skipValue()
             }
         }
         if (photo != null && color != null) throw InvalidBackupException()
+        if (photo != null) {
+            try {
+                BackgroundPhoto.load(context, Uri.fromFile(photo)).bitmap.recycle()
+            } catch (error: IOException) {
+                throw InvalidBackupException(error)
+            }
+        }
         return PendingAnniversary(
             AnniversaryEntity(
                 name = name ?: throw InvalidBackupException(),
@@ -277,11 +208,6 @@ internal class AnniversaryBackup(
                 output.write(decoded)
             }
             reader.endArray()
-        }
-        try {
-            BackgroundPhoto.load(context, Uri.fromFile(photo)).bitmap.recycle()
-        } catch (error: IOException) {
-            throw InvalidBackupException(error)
         }
         return photo
     }
@@ -319,55 +245,4 @@ private suspend fun JsonReader.readReminder(): ReminderSettings {
     }
     if (!settings.valid()) throw InvalidBackupException()
     return settings
-}
-
-private fun JsonReader.readInt(): Int {
-    val value = readInteger()
-    if (value !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) throw InvalidBackupException()
-    return value.toInt()
-}
-
-private suspend inline fun JsonReader.fields(read: (String) -> Unit) {
-    val fields = HashSet<String>()
-    beginObject()
-    while (hasNext()) {
-        currentCoroutineContext().ensureActive()
-        val name = nextName()
-        if (!fields.add(name)) throw InvalidBackupException()
-        read(name)
-    }
-    endObject()
-}
-
-private suspend inline fun <T> JsonReader.readArray(read: () -> T): List<T> = buildList {
-    beginArray()
-    while (hasNext()) {
-        currentCoroutineContext().ensureActive()
-        add(read())
-    }
-    endArray()
-}
-
-private inline fun <T> JsonReader.readOptional(read: () -> T): T? {
-    if (peek() != JsonToken.NULL) return read()
-    nextNull()
-    return null
-}
-
-private fun JsonReader.readText(): String {
-    if (peek() != JsonToken.STRING) throw InvalidBackupException()
-    return nextString()
-}
-
-private fun JsonReader.readName(): String = readText().also {
-    if (it.isBlank()) throw InvalidBackupException()
-}
-
-private fun JsonReader.readInteger(): Long {
-    if (peek() != JsonToken.NUMBER) throw InvalidBackupException()
-    return nextString().toLongOrNull() ?: throw InvalidBackupException()
-}
-
-private fun JsonReader.readId(): Long = readInteger().also {
-    if (it !in 1 until Long.MAX_VALUE) throw InvalidBackupException()
 }

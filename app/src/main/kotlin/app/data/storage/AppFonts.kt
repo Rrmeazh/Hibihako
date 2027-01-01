@@ -13,12 +13,16 @@ import java.io.File
 import java.io.IOException
 import java.io.Serializable
 import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+internal const val maxFontBytes = 64L * 1024 * 1024
 
 internal data class FontFile(val id: String, val name: String) : Serializable
 
@@ -69,7 +73,7 @@ internal class AppFontStore(
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        if (total > 64 * 1024 * 1024) throw IOException("Font too large")
+                        if (total > maxFontBytes) throw IOException("Font too large")
                         output.write(buffer, 0, count)
                     }
                 }
@@ -136,7 +140,29 @@ internal class AppFontStore(
 
     suspend fun cleanAtStartup() = update { removeUnused() }
 
-    private suspend fun removeUnused(preview: FontSelection = FontSelection()) {
+    // Backup and restore already hold dataMutex.
+    fun backupFile(font: FontFile): File {
+        require(fontFileName.matches(font.id))
+        val file = File(saved, font.id)
+        check(!Files.isSymbolicLink(saved.toPath()) && Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS))
+        return file
+    }
+
+    fun importBackupFile(font: FontFile, source: File): String {
+        require(fontFileName.matches(font.id))
+        check(!Files.isSymbolicLink(saved.toPath()))
+        saved.mkdirs()
+        val file = File.createTempFile("font", ".${font.id.substringAfterLast('.')}", saved)
+        try {
+            source.inputStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+            return file.name
+        } catch (error: Exception) {
+            file.delete()
+            throw error
+        }
+    }
+
+    suspend fun removeUnused(preview: FontSelection = FontSelection()) {
         try {
             saved.removeUnusedFonts(preview, preferences.savedFonts())
         } catch (error: CancellationException) {

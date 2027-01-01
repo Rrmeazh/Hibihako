@@ -171,7 +171,24 @@
     <plurals name="custom_tag_count">
         <item quantity="other">%1$d 個自訂標籤</item>
     </plurals>
-    <string name="confirm_restore_backup">這份備份包含 %1$s和 %2$s。還原後，備份內容會取代目前所有的紀念日、標籤和背景。</string>
+    <string name="backup_create">建立</string>
+    <string name="backup_events">紀念日與標籤</string>
+    <string name="backup_settings">應用程式設定</string>
+    <string name="backup_fonts">字型與字型組合</string>
+    <string name="backup_settings_detail">外觀、首頁、卡片和歷史資料來源</string>
+    <string name="backup_custom_icon">自訂圖示</string>
+    <string name="backup_default_icon">預設圖示</string>
+    <string name="backup_counts">%1$s，%2$s</string>
+    <string name="backup_estimate">壓縮前約 %1$s</string>
+    <string name="backup_estimating">正在估算大小…</string>
+    <string name="backup_estimate_failed">暫時無法估算大小</string>
+    <string name="confirm_restore_backup">還原後，所選項目將取代本機對應的資料，未選取的項目維持不變。</string>
+    <plurals name="backup_font_count">
+        <item quantity="other">%1$d 個字型檔</item>
+    </plurals>
+    <plurals name="backup_preset_count">
+        <item quantity="other">%1$d 個組合</item>
+    </plurals>
     <string name="backup_exporting">正在建立備份…</string>
     <string name="backup_reading">正在驗證備份…</string>
     <string name="backup_restoring">正在還原備份…</string>

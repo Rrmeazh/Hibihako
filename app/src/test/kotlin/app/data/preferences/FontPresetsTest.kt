@@ -3,6 +3,8 @@ package io.hibihako.app.data.preferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.hibihako.app.data.database.AnniversaryStyle
+import io.hibihako.app.data.history.HistoryLanguage
 import io.hibihako.app.data.storage.FontFile
 import io.hibihako.app.data.storage.FontSelection
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +36,43 @@ class FontPresetsTest {
 
     @After
     fun closeStore() = runBlocking { job.cancelAndJoin() }
+
+    @Test
+    fun restoresOnlySelectedGroupsAndPreservesUpdatePreferences() = runBlocking {
+        val settings = SavedSettings(
+            appearance = Appearance(ThemeMode.Dark, ThemeColorSource.Custom, 123, "旅行", ArrowDirection.Left, true),
+            style = AnniversaryStyle(roundedCountdown = true, showTag = false, showBrand = false),
+            view = HomeView.Calendar,
+            order = EventOrder.EarliestFirst,
+            history = HistoryLanguage.entries.associateWith { it.sources.last() },
+            resolution = 2160,
+        )
+        preferences.setAutoCheck(false)
+        preferences.ignoreUpdate("1.2.3")
+        val updates = preferences.updateSettings.first()
+        preferences.setFonts(pair)
+        preferences.restore(settings, null)
+        assertEquals(pair, preferences.fonts.first())
+        assertEquals(settings, preferences.settingsSnapshot())
+
+        val library = SavedFonts(FontSelection(), listOf(FontPreset("1", "Saved", pair)))
+        preferences.restore(null, library)
+        assertEquals(library, preferences.fontLibrary())
+        assertEquals(settings, preferences.settingsSnapshot())
+        preferences.restore(null, SavedFonts(FontSelection(), emptyList()))
+        assertTrue(preferences.fontLibrary().presets.isEmpty())
+        assertEquals(updates, preferences.updateSettings.first())
+    }
+
+    @Test
+    fun sharedFontsAreListedOnceAndRemappedTogether() {
+        val library = SavedFonts(pair, listOf(FontPreset("1", "Regular", pair.copy(bold = false))))
+        assertEquals(pair.files, library.files)
+        val restored = library.remap(mapOf("font-123.otf" to "font1.otf", "font456.ttf" to "font2.ttf"))
+        assertEquals(listOf("font1.otf", "font2.ttf"), restored.files.map { it.id })
+        assertEquals(pair.files.map { it.name }, restored.files.map { it.name })
+        assertEquals(restored.current.copy(bold = false), restored.presets.single().selection)
+    }
 
     @Test
     fun savesPreviewIndependentlyAndRenamesOnlyThePreset() = runBlocking {

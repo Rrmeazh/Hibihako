@@ -23,12 +23,16 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.hibihako.app.R
+import io.hibihako.app.data.backup.BackupSection
+import io.hibihako.app.data.backup.BackupSummary
 import io.hibihako.app.data.database.TagEntity
 import io.hibihako.app.data.history.HistoryLanguage
 import io.hibihako.app.data.preferences.Appearance
 import io.hibihako.app.data.preferences.HomeView
+import io.hibihako.app.data.preferences.SavedFonts
 import io.hibihako.app.data.storage.AppFonts
 import io.hibihako.app.rendering.card.AnniversaryBackground
+import io.hibihako.app.ui.components.controls.LocalAppIcon
 import io.hibihako.app.ui.components.updates.UpdateAvailableDialog
 import io.hibihako.app.ui.components.updates.UpdateDownloadDialog
 import io.hibihako.app.ui.screens.detail.AnniversaryDetailScreen
@@ -253,7 +257,7 @@ private fun AnniversaryScreens(
     } else if (settingsPage == SettingsPage.AppIcon) {
         IconSettingsScreen(
             camera = viewModel.camera,
-            onSave = viewModel.iconStore::save,
+            onSave = viewModel::saveIcon,
             onBack = { settingsPage = SettingsPage.Main },
         )
     } else if (settingsPage == SettingsPage.About) {
@@ -304,8 +308,21 @@ private fun AnniversaryScreens(
             },
             cacheSettings = { CacheSettings(viewModel.cache) },
             backupSettings = {
+                val presets by viewModel.fontStore.presets.collectAsStateWithLifecycle(initialValue = emptyList())
+                val fontFiles = remember(fonts, presets) {
+                    fonts?.let { SavedFonts(it.selection, presets.orEmpty()).files.size } ?: 0
+                }
                 BackupSettings(
                     status = backupStatus,
+                    exportSummary = BackupSummary(
+                        sections = BackupSection.entries.toSet(),
+                        events = records.orEmpty().size,
+                        tags = tags.size,
+                        customIcon = LocalAppIcon.current != null,
+                        fontFiles = fontFiles,
+                        presets = presets?.size,
+                    ),
+                    estimate = backups::estimate,
                     onExport = backups::export,
                     onRead = backups::read,
                     onRestore = backups::confirmRestore,

@@ -2,6 +2,7 @@ package io.hibihako.app.data.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -51,6 +52,25 @@ internal data class Appearance(
     val convertChinese: Boolean = false,
 )
 
+internal data class SavedSettings(
+    val appearance: Appearance = Appearance(),
+    val style: AnniversaryStyle = AnniversaryStyle(),
+    val resolution: Int = defaultExportResolution,
+    val view: HomeView = HomeView.Grid,
+    val order: EventOrder = EventOrder.LatestFirst,
+    val history: Map<HistoryLanguage, HistorySource> = emptyMap(),
+)
+
+internal data class SavedFonts(val current: FontSelection, val presets: List<FontPreset>) {
+    val files get() = (current.files + presets.flatMap { it.selection.files }).distinctBy { it.id }
+
+    fun remap(ids: Map<String, String>): SavedFonts {
+        fun FontFile.remap() = copy(id = ids.getValue(id))
+        fun FontSelection.remap() = copy(primary = primary?.remap(), fallback = fallback?.remap())
+        return SavedFonts(current.remap(), presets.map { it.copy(selection = it.selection.remap()) })
+    }
+}
+
 internal class AppPreferences(private val store: DataStore<Preferences>) {
     constructor(context: Context) : this(context.applicationContext.appPreferences)
 
@@ -86,9 +106,13 @@ internal class AppPreferences(private val store: DataStore<Preferences>) {
         .catch { emit(null) }
 
     // Read all references from one snapshot. Never treat a read failure as an empty list.
-    suspend fun savedFonts(): List<FontSelection> {
+    suspend fun fontLibrary(): SavedFonts {
         val values = store.data.first()
-        return listOf(values.readFonts(strict = true)) + decodeFontPresets(values[fontPresetsKey]).map { it.selection }
+        return SavedFonts(values.readFonts(strict = true), decodeFontPresets(values[fontPresetsKey]))
+    }
+
+    suspend fun savedFonts(): List<FontSelection> = fontLibrary().let { library ->
+        listOf(library.current) + library.presets.map { it.selection }
     }
 
     suspend fun addFontPreset(name: String, selection: FontSelection) = editPresets {
@@ -124,60 +148,98 @@ internal class AppPreferences(private val store: DataStore<Preferences>) {
         return FontSelection(readFont(primaryFontKey), readFont(fallbackFontKey), bold = this[boldFontKey] ?: false)
     }
 
-    suspend fun setFonts(selection: FontSelection) {
-        store.edit { values ->
-            fun writeFont(key: Preferences.Key<String>, font: FontFile?) {
-                if (font == null) values.remove(key) else values[key] = "${font.id}/${font.name}"
-            }
-            writeFont(primaryFontKey, selection.primary)
-            writeFont(fallbackFontKey, selection.fallback)
-            if (selection.bold) values[boldFontKey] = true else values.remove(boldFontKey)
+    private fun MutablePreferences.writeFonts(selection: FontSelection) {
+        fun writeFont(key: Preferences.Key<String>, font: FontFile?) {
+            if (font == null) remove(key) else this[key] = "${font.id}/${font.name}"
         }
+        writeFont(primaryFontKey, selection.primary)
+        writeFont(fallbackFontKey, selection.fallback)
+        if (selection.bold) this[boldFontKey] = true else remove(boldFontKey)
     }
 
-    val defaultStyle = preferences.map { values ->
+    suspend fun setFonts(selection: FontSelection) {
+        store.edit { it.writeFonts(selection) }
+    }
+
+    private fun Preferences.readStyle(): AnniversaryStyle {
         val defaults = AnniversaryStyle()
-        AnniversaryStyle(
-            roundedCountdown = values[roundedKey] ?: defaults.roundedCountdown,
-            showTag = values[showTagKey] ?: defaults.showTag,
-            showBrand = values[showBrandKey] ?: defaults.showBrand,
+        return AnniversaryStyle(
+            roundedCountdown = this[roundedKey] ?: defaults.roundedCountdown,
+            showTag = this[showTagKey] ?: defaults.showTag,
+            showBrand = this[showBrandKey] ?: defaults.showBrand,
         )
     }
 
+    private fun MutablePreferences.writeStyle(style: AnniversaryStyle) {
+        this[roundedKey] = style.roundedCountdown
+        this[showTagKey] = style.showTag
+        this[showBrandKey] = style.showBrand
+    }
+
+    val defaultStyle = preferences.map { it.readStyle() }
+
     suspend fun setDefaultStyle(style: AnniversaryStyle) {
-        store.edit {
-            it[roundedKey] = style.roundedCountdown
-            it[showTagKey] = style.showTag
-            it[showBrandKey] = style.showBrand
-        }
+        store.edit { it.writeStyle(style) }
     }
 
     val exportResolution = preferences.map { it[exportResolutionKey] ?: defaultExportResolution }
     val updateSettings = preferences.map { values ->
         UpdateSettings(enabled = values[autoCheckKey] ?: true, ignoredVersion = values[ignoredVersionKey])
     }
-    val homeView = preferences.map { values ->
-        HomeView.entries.firstOrNull { it.name == values[homeViewKey] } ?: HomeView.Grid
-    }
-    val eventOrder = preferences.map { values ->
-        EventOrder.entries.firstOrNull { it.name == values[eventOrderKey] } ?: EventOrder.LatestFirst
-    }
-    val historySources = preferences.map { values ->
-        HistoryLanguage.entries.associateWith { it.selectedSource(values[it.sourceKey]) }
-    }
-    val appearance = preferences.map { values ->
-        Appearance(
-            mode = ThemeMode.entries.firstOrNull { it.name == values[themeModeKey] } ?: ThemeMode.System,
-            colorSource = when (values[themeColorKey]) {
+    private fun Preferences.readSettings() = SavedSettings(
+        appearance = Appearance(
+            mode = ThemeMode.entries.firstOrNull { it.name == this[themeModeKey] } ?: ThemeMode.System,
+            colorSource = when (this[themeColorKey]) {
                 null -> defaultThemeColorSource
                 ThemeColorSource.Wallpaper.name -> ThemeColorSource.Wallpaper
                 else -> ThemeColorSource.Custom
             },
-            customColor = values.readCustomThemeColor(),
-            homeTitle = values[homeTitleKey],
-            futureArrow = ArrowDirection.entries.firstOrNull { it.name == values[futureArrowKey] } ?: ArrowDirection.Right,
-            convertChinese = values[convertChineseKey] ?: false,
-        )
+            customColor = readCustomThemeColor(),
+            homeTitle = this[homeTitleKey],
+            futureArrow = ArrowDirection.entries.firstOrNull { it.name == this[futureArrowKey] } ?: ArrowDirection.Right,
+            convertChinese = this[convertChineseKey] ?: false,
+        ),
+        style = readStyle(),
+        resolution = this[exportResolutionKey] ?: defaultExportResolution,
+        view = HomeView.entries.firstOrNull { it.name == this[homeViewKey] } ?: HomeView.Grid,
+        order = EventOrder.entries.firstOrNull { it.name == this[eventOrderKey] } ?: EventOrder.LatestFirst,
+        history = HistoryLanguage.entries.associateWith { it.selectedSource(this[it.sourceKey]) },
+    )
+
+    private val settings = preferences.map { it.readSettings() }
+    val homeView = settings.map { it.view }
+    val eventOrder = settings.map { it.order }
+    val historySources = settings.map { it.history }
+    val appearance = settings.map { it.appearance }
+
+    suspend fun settingsSnapshot() = store.data.first().readSettings()
+
+    // Apply both groups in one DataStore edit. Only the selected groups are touched.
+    suspend fun restore(settings: SavedSettings?, fonts: SavedFonts?) {
+        store.edit { values ->
+            if (settings != null) {
+                val appearance = settings.appearance
+                values[themeModeKey] = appearance.mode.name
+                values[themeColorKey] = appearance.colorSource.name
+                values[customThemeColorKey] = appearance.customColor
+                values[futureArrowKey] = appearance.futureArrow.name
+                values[convertChineseKey] = appearance.convertChinese
+                val title = appearance.homeTitle
+                if (title == null) values.remove(homeTitleKey) else values[homeTitleKey] = title
+                values.writeStyle(settings.style)
+                values[exportResolutionKey] = settings.resolution
+                values[homeViewKey] = settings.view.name
+                values[eventOrderKey] = settings.order.name
+                for (language in HistoryLanguage.entries) {
+                    values[language.sourceKey] = (settings.history[language] ?: language.sources.first()).storageKey
+                }
+            }
+            if (fonts != null) {
+                values.writeFonts(fonts.current)
+                if (fonts.presets.isEmpty()) values.remove(fontPresetsKey)
+                else values[fontPresetsKey] = fonts.presets.encodeFontPresets()
+            }
+        }
     }
 
     suspend fun setAutoCheck(enabled: Boolean) {
