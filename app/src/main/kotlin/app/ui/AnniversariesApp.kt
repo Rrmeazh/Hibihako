@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -22,6 +23,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.hibihako.app.R
+import io.hibihako.app.data.database.TagEntity
 import io.hibihako.app.data.history.HistoryLanguage
 import io.hibihako.app.data.preferences.Appearance
 import io.hibihako.app.data.preferences.HomeView
@@ -50,6 +52,10 @@ import io.hibihako.app.ui.state.BackupStatus
 import io.hibihako.app.ui.state.CalendarSelection
 import io.hibihako.app.ui.state.EditStatus
 import io.hibihako.app.ui.state.activeTagFilter
+import io.hibihako.app.ui.text.AppLanguage
+import io.hibihako.app.ui.text.LocalUserText
+import io.hibihako.app.ui.text.UserText
+import io.hibihako.app.ui.text.userText
 import java.time.LocalDate
 import kotlinx.coroutines.flow.flowOf
 
@@ -83,10 +89,36 @@ private fun rememberCalendarDate(): LocalDate {
 
 @Composable
 internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appearance, fonts: AppFonts?) {
+    val tags by viewModel.tags.collectAsStateWithLifecycle()
+    val tagNames = remember(tags) { tags.map { it.name } }
+    val localeTag = stringResource(R.string.resource_locale)
+    val converter = if (appearance.convertChinese && localeTag != AppLanguage.English.tag) {
+        viewModel.chineseConverter.collectAsStateWithLifecycle().value
+    } else null
+    val display = remember(converter, localeTag, tagNames) {
+        when {
+            converter == null -> UserText.original
+            localeTag == AppLanguage.TraditionalChinese.tag -> UserText(converter::toTraditional, tagNames)
+            localeTag == AppLanguage.SimplifiedChinese.tag -> UserText(converter::toSimplified, tagNames)
+            else -> UserText.original
+        }
+    }
+    CompositionLocalProvider(LocalUserText provides display) {
+        AnniversaryScreens(viewModel, appearance, fonts, tags, tagNames)
+    }
+}
+
+@Composable
+private fun AnniversaryScreens(
+    viewModel: AnniversaryViewModel,
+    appearance: Appearance,
+    fonts: AppFonts?,
+    tags: List<TagEntity>,
+    tagNames: List<String>,
+) {
     val context = LocalContext.current
     val today = rememberCalendarDate()
     val records by viewModel.records.collectAsStateWithLifecycle()
-    val tags by viewModel.tags.collectAsStateWithLifecycle()
     val editStatus by viewModel.editStatus.collectAsStateWithLifecycle()
     val defaultStyle by viewModel.defaultStyle.collectAsStateWithLifecycle()
     val exportResolution by viewModel.exportResolution.collectAsStateWithLifecycle()
@@ -101,7 +133,6 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
     val eventOrder by viewModel.eventOrder.collectAsStateWithLifecycle()
     val listState = rememberLazyGridState()
     val searchListState = rememberLazyGridState()
-    val tagNames = remember(tags) { tags.map { it.name } }
     var selectedTagIds by rememberSaveable(stateSaver = selectedTagIdsSaver) { mutableStateOf(emptySet()) }
     val activeTagIds = remember(selectedTagIds, tags) { activeTagFilter(selectedTagIds, tags) }
     var detailId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -230,6 +261,8 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
             },
             futureArrow = appearance.futureArrow,
             onFutureArrowChange = viewModel::setFutureArrow,
+            convertChinese = appearance.convertChinese,
+            onConvertChineseChange = viewModel::setConvertChinese,
             exportResolution = exportResolution,
             onResolutionChange = viewModel::setExportResolution,
             defaultStyle = defaultStyle,
@@ -273,7 +306,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
         )
     } else if (currentId == null) {
         HomeScreen(
-            homeTitle = appearance.homeTitle ?: stringResource(R.string.home_title),
+            homeTitle = appearance.homeTitle?.let { userText(it) } ?: stringResource(R.string.home_title),
             records = records.orEmpty(),
             tags = tags,
             selectedTagIds = activeTagIds,
@@ -289,6 +322,7 @@ internal fun AnniversariesApp(viewModel: AnniversaryViewModel, appearance: Appea
                 viewModel.setHomeView(view)
             },
             showingSearch = showingSearch,
+            chineseSearch = if (showingSearch) viewModel.chineseSearch.collectAsStateWithLifecycle().value else null,
             searchQuery = searchQuery,
             onSearchQueryChange = {
                 searchQuery = it

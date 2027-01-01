@@ -42,6 +42,7 @@ import io.hibihako.app.ui.state.AnniversaryCardData
 import io.hibihako.app.ui.text.countdownText
 import io.hibihako.app.ui.text.dateFormatter
 import io.hibihako.app.ui.text.tagLabel
+import io.hibihako.app.ui.text.userText
 import io.hibihako.app.ui.theme.LocalFutureArrow
 import java.time.LocalDate
 
@@ -63,7 +64,7 @@ internal fun AnniversaryCard(record: AnniversaryCardData, today: LocalDate, onCl
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    record.name,
+                    userText(record.name),
                     modifier = Modifier.weight(1f),
                     style = nameStyle,
                 )

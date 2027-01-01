@@ -37,6 +37,8 @@ import io.hibihako.app.ui.state.TagEditStatus
 import io.hibihako.app.ui.state.UpdateController
 import io.hibihako.app.ui.state.sortedByDate
 import io.hibihako.app.ui.state.toCardData
+import io.hibihako.app.ui.text.ChineseConverter
+import io.hibihako.app.ui.text.ChineseSearch
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -46,8 +48,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -75,6 +80,20 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val tags = repository.tags.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val chineseConverter = flow {
+        emit(ChineseConverter { application.assets.open(it) })
+    }.flowOn(Dispatchers.IO)
+        .catch { Log.w("Hibihako", "Could not load Chinese dictionaries", it) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    val chineseSearch = records.filterNotNull()
+        .map { cards -> cards.map { it.name } }
+        .distinctUntilChanged()
+        .combine(chineseConverter.filterNotNull(), ::ChineseSearch)
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
+
     val iconStore = AppIconStore(application)
     val fontStore = AppFontStore(application)
 
@@ -188,6 +207,8 @@ internal class AnniversaryViewModel(application: Application) : AndroidViewModel
     fun setEventOrder(order: EventOrder) = savePreference { preferences.setEventOrder(order) }
 
     fun setFutureArrow(direction: ArrowDirection) = savePreference { preferences.setFutureArrow(direction) }
+
+    fun setConvertChinese(enabled: Boolean) = savePreference { preferences.setConvertChinese(enabled) }
 
     fun setHomeTitle(title: String) = savePreference { preferences.setHomeTitle(title) }
 

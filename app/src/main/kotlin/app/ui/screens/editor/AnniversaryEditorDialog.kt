@@ -35,6 +35,7 @@ import io.hibihako.app.ui.layout.spacingSmall
 import io.hibihako.app.ui.state.AnniversaryCardData
 import io.hibihako.app.ui.state.EditStatus
 import io.hibihako.app.ui.text.tagLabel
+import io.hibihako.app.ui.text.userText
 import java.time.LocalDate
 
 @Composable
@@ -66,7 +67,7 @@ internal fun AnniversaryEditorDialog(
             title = { Text(stringResource(R.string.delete_anniversary)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacingSmall)) {
-                    Text(stringResource(R.string.confirm_delete_anniversary, record.name))
+                    Text(stringResource(R.string.confirm_delete_anniversary, userText(record.name)))
                     if (editStatus == EditStatus.Failed) {
                         Text(stringResource(R.string.delete_failed), color = MaterialTheme.colorScheme.error)
                     }
@@ -120,10 +121,13 @@ internal fun AnniversaryEditorDialog(
             )
             DropdownMenu(expanded = choosingTag, onDismissRequest = { choosingTag = false }) {
                 (listOf(null) + tags).forEach { option ->
-                    DropdownMenuItem(text = { Text(tagLabel(option)) }, onClick = {
-                        tag = option.orEmpty()
-                        choosingTag = false
-                    })
+                    DropdownMenuItem(
+                        text = { Text(tagLabel(option, distinguishDuplicates = true)) },
+                        onClick = {
+                            tag = option.orEmpty()
+                            choosingTag = false
+                        },
+                    )
                 }
             }
         }

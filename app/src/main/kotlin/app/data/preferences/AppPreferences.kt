@@ -44,6 +44,7 @@ internal data class Appearance(
     val customColor: Int = defaultThemeColor,
     val homeTitle: String? = null,
     val futureArrow: ArrowDirection = ArrowDirection.Right,
+    val convertChinese: Boolean = false,
 )
 
 internal class AppPreferences(context: Context) {
@@ -61,6 +62,7 @@ internal class AppPreferences(context: Context) {
     private val homeViewKey = stringPreferencesKey("home_view")
     private val eventOrderKey = stringPreferencesKey("event_order")
     private val futureArrowKey = stringPreferencesKey("future_arrow")
+    private val convertChineseKey = booleanPreferencesKey("convert_chinese")
     private val homeTitleKey = stringPreferencesKey("home_title")
     private val autoCheckKey = booleanPreferencesKey("auto_check_updates")
     private val ignoredVersionKey = stringPreferencesKey("ignored_update_version")
@@ -138,6 +140,7 @@ internal class AppPreferences(context: Context) {
             customColor = values.readCustomThemeColor(),
             homeTitle = values[homeTitleKey],
             futureArrow = ArrowDirection.entries.firstOrNull { it.name == values[futureArrowKey] } ?: ArrowDirection.Right,
+            convertChinese = values[convertChineseKey] ?: false,
         )
     }
 
@@ -169,6 +172,10 @@ internal class AppPreferences(context: Context) {
 
     suspend fun setFutureArrow(direction: ArrowDirection) {
         store.edit { it[futureArrowKey] = direction.name }
+    }
+
+    suspend fun setConvertChinese(enabled: Boolean) {
+        store.edit { it[convertChineseKey] = enabled }
     }
 
     suspend fun setHomeTitle(title: String) {

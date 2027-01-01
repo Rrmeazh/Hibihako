@@ -30,6 +30,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import io.hibihako.app.ui.layout.spacingLarge
+import io.hibihako.app.ui.text.LocalUserText
+import io.hibihako.app.ui.text.noteTransformation
 import io.hibihako.app.ui.theme.disabledContentColor
 
 @Composable
@@ -98,6 +100,8 @@ internal fun AppNoteField(
     val focusManager = LocalFocusManager.current
     val imeVisible = WindowInsets.isImeVisible
     var focused by remember { mutableStateOf(false) }
+    val display = LocalUserText.current
+    val transformation = remember(display, focused) { display.noteTransformation(focused) }
     var keyboardWasVisible by remember { mutableStateOf(false) }
     LaunchedEffect(focused, imeVisible) {
         if (focused && keyboardWasVisible && !imeVisible) focusManager.clearFocus()
@@ -108,6 +112,7 @@ internal fun AppNoteField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.onFocusChanged { focused = it.isFocused },
+        visualTransformation = transformation,
         enabled = enabled,
         textStyle = MaterialTheme.typography.bodyLarge,
         placeholder = { Text(placeholder) },

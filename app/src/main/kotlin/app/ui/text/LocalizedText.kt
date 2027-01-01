@@ -78,11 +78,15 @@ internal fun cardTitle(name: String, distance: Long, compact: Boolean): Highligh
 }
 
 @Composable
-internal fun tagLabel(name: String?): String {
+internal fun tagLabel(name: String?, distinguishDuplicates: Boolean = false): String {
     val untagged = stringResource(R.string.untagged)
-    return when (name) {
-        null -> untagged
-        untagged, stringResource(R.string.all_tags) -> stringResource(R.string.custom_tag_name, name)
-        else -> name
+    if (name == null) return untagged
+    val display = LocalUserText.current
+    val label = display.tags[name] ?: userText(name)
+    return when {
+        distinguishDuplicates && display.needsOriginal(name, label) ->
+            stringResource(R.string.converted_tag_name, label, name)
+        label == untagged || label == stringResource(R.string.all_tags) -> stringResource(R.string.custom_tag_name, label)
+        else -> label
     }
 }

@@ -36,6 +36,8 @@ internal fun SettingsScreen(
     onEventOrderChange: (EventOrder) -> Unit,
     futureArrow: ArrowDirection,
     onFutureArrowChange: (ArrowDirection) -> Unit,
+    convertChinese: Boolean,
+    onConvertChineseChange: (Boolean) -> Unit,
     exportResolution: Int,
     onResolutionChange: (Int) -> Unit,
     defaultStyle: AnniversaryStyle,
@@ -57,6 +59,7 @@ internal fun SettingsScreen(
             homeTitle, onHomeTitleChange,
             eventOrder, onEventOrderChange,
             futureArrow, onFutureArrowChange,
+            convertChinese, onConvertChineseChange,
         )
         CardSettings(exportResolution, onResolutionChange, defaultStyle, onDefaultStyleChange)
         LanguageSetting(enabled = navigationEnabled)

@@ -99,6 +99,7 @@ import io.hibihako.app.ui.state.CalendarSelection
 import io.hibihako.app.ui.state.filterAnniversaryCards
 import io.hibihako.app.ui.state.toggleTag
 import io.hibihako.app.ui.state.untaggedFilterId
+import io.hibihako.app.ui.text.ChineseSearch
 import io.hibihako.app.ui.text.tagLabel
 import java.time.LocalDate
 
@@ -118,6 +119,7 @@ internal fun HomeScreen(
     onCalendarSelect: (CalendarSelection) -> Unit,
     onChangeView: (HomeView) -> Unit,
     showingSearch: Boolean,
+    chineseSearch: ChineseSearch?,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onSelectTags: (Set<Long>) -> Unit,
@@ -132,8 +134,8 @@ internal fun HomeScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val keyword = if (showingSearch) searchQuery.trim() else ""
     val tagCounts = remember(records) { records.groupingBy { it.tagId }.eachCount() }
-    val filteredRecords = remember(records, selectedTagIds, keyword) {
-        filterAnniversaryCards(records, selectedTagIds, keyword)
+    val filteredRecords = remember(records, selectedTagIds, keyword, chineseSearch) {
+        filterAnniversaryCards(records, selectedTagIds, keyword, chineseSearch)
     }
     val openRecord: (Long) -> Unit = { id ->
         focusManager.clearFocus()
@@ -344,7 +346,7 @@ private fun TagSelector(
     val selected = selectedTagIds.singleOrNull()
     val title = when (val count = selectedTagIds.size) {
         0 -> all
-        1 -> tagLabel(tags.firstOrNull { it.id == selected }?.name)
+        1 -> tagLabel(tags.firstOrNull { it.id == selected }?.name, distinguishDuplicates = true)
         else -> pluralStringResource(R.plurals.selected_tag_count, count, count)
     }
     Box(modifier) {
@@ -389,7 +391,9 @@ private fun TagSelector(
             TagOption(null, all, total)
             HorizontalDivider()
             TagOption(untaggedFilterId, tagLabel(null), tagCounts[null] ?: 0)
-            tags.forEach { TagOption(it.id, tagLabel(it.name), tagCounts[it.id] ?: 0) }
+            tags.forEach { tag ->
+                TagOption(tag.id, tagLabel(tag.name, distinguishDuplicates = true), tagCounts[tag.id] ?: 0)
+            }
         }
     }
 }

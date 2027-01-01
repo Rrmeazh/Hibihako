@@ -85,6 +85,7 @@ internal val yearLegendGap = 14.dp
 internal val yearLabelGap = 5.dp
 
 // 设置项
+internal const val settingsLabelWidthFraction = 0.7f
 internal const val shortcutNameWidthFraction = 0.54f
 
 // 单行选项与主题色号

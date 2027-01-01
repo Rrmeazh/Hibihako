@@ -2,6 +2,7 @@ package io.hibihako.app.ui.state
 
 import io.hibihako.app.data.database.TagEntity
 import io.hibihako.app.data.preferences.EventOrder
+import io.hibihako.app.ui.text.ChineseSearch
 import java.io.Serializable
 import java.time.YearMonth
 
@@ -21,9 +22,14 @@ internal fun filterAnniversaryCards(
     records: List<AnniversaryCardData>,
     selectedTagIds: Set<Long>,
     keyword: String,
-): List<AnniversaryCardData> = records.filter { record ->
-    (selectedTagIds.isEmpty() || (record.tagId ?: untaggedFilterId) in selectedTagIds) &&
-        record.name.contains(keyword, ignoreCase = true)
+    chineseSearch: ChineseSearch? = null,
+): List<AnniversaryCardData> {
+    if (keyword.isEmpty() && selectedTagIds.isEmpty()) return records
+    val matches = chineseSearch?.matcher(keyword) ?: { name: String -> name.contains(keyword, ignoreCase = true) }
+    return records.filter { record ->
+        (selectedTagIds.isEmpty() || (record.tagId ?: untaggedFilterId) in selectedTagIds) &&
+            (keyword.isEmpty() || matches(record.name))
+    }
 }
 
 // Stable date sorting preserves the database's ID order for events on the same day.

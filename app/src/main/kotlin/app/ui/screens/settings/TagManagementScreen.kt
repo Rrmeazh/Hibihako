@@ -118,7 +118,10 @@ internal fun TagManagementScreen(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
                             ) {
-                                Text(tagLabel(tag.name), style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    tagLabel(tag.name, distinguishDuplicates = true),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                                 Text(
                                     anniversaryCount(tagCounts[tag.id] ?: 0),
                                     style = MaterialTheme.typography.bodySmall,
@@ -203,7 +206,8 @@ internal fun TagManagementScreen(
             title = { Text(stringResource(R.string.delete_tag)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(spacingSmall)) {
-                    Text(stringResource(R.string.confirm_delete_tag, tagLabel(tag.name), tagLabel(null)))
+                    val label = tagLabel(tag.name, distinguishDuplicates = true)
+                    Text(stringResource(R.string.confirm_delete_tag, label, tagLabel(null)))
                     if (status == TagEditStatus.Failed) {
                         Text(stringResource(R.string.tag_change_failed), color = colors.error)
                     }

@@ -42,6 +42,7 @@ import io.hibihako.app.ui.text.cardTitle
 import io.hibihako.app.ui.text.countdownText
 import io.hibihako.app.ui.text.dateFormatter
 import io.hibihako.app.ui.text.tagLabel
+import io.hibihako.app.ui.text.userText
 import io.hibihako.app.ui.theme.LocalAppTypeface
 import io.hibihako.app.ui.theme.LocalFutureArrow
 import java.time.LocalDate
@@ -72,7 +73,7 @@ internal fun anniversaryCardOptions(
         dimensions = mode.dimensions,
         fonts = LocalDensity.current.cardFontSizes(mode),
         typeface = LocalAppTypeface.current,
-        title = cardTitle(record.name, distance, compact),
+        title = cardTitle(userText(record.name), distance, compact),
         isToday = distance == 0L,
         countdownShape = CountdownShape(
             countdownArrow(distance, LocalFutureArrow.current), style.roundedCountdown, countdownStrip,
@@ -82,7 +83,8 @@ internal fun anniversaryCardOptions(
         tag = if (compact || style.showTag) tagLabel(record.tag) else null,
         customIcon = LocalAppIcon.current,
         brandName = if (!compact && style.showBrand) {
-            rememberShortcutState().name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.app_name)
+            rememberShortcutState().name?.takeIf { it.isNotBlank() }?.let { userText(it) }
+                ?: stringResource(R.string.app_name)
         } else null,
         background = if (compact) AnniversaryBackground() else background,
         surfaceColor = colors.surface.toArgb(),

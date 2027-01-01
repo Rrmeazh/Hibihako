@@ -10,6 +10,7 @@
     </plurals>
     <string name="untagged">无标签</string>
     <string name="custom_tag_name">%1$s（自定义）</string>
+    <string name="converted_tag_name">%1$s（原名：%2$s）</string>
     <string name="tag_management">标签管理</string>
     <string name="add_tag">新增标签</string>
     <string name="rename_tag">重命名标签</string>
@@ -87,6 +88,7 @@
     <string name="language_traditional_chinese" translatable="false">繁體中文</string>
     <string name="language_english" translatable="false">English</string>
     <string name="arrow_direction">反转箭头条带方向</string>
+    <string name="convert_chinese">自动简繁转换</string>
     <string name="app_icon">应用图标</string>
     <string name="app_icon_hint">由于 Android 不允许直接替换应用的启动图标与名称，下列设置只会作用于应用内与快捷方式。</string>
     <string name="reset_app_icon">恢复默认图标</string>
@@ -150,7 +152,7 @@
     <string name="no_github_release">暂无公开版本</string>
     <string name="unknown_release_version">无法识别版本号</string>
     <string name="github_no_update">已是最新版本</string>
-    <string name="project_link">项目链接</string>
+    <string name="project_link">在 GitHub 上查看</string>
     <string name="cannot_open_link">无法打开链接</string>
     <string name="cache_management">缓存管理</string>
     <string name="cache_shares">分享图片</string>

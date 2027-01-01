@@ -31,6 +31,7 @@ import io.hibihako.app.ui.components.controls.SegmentedSetting
 import io.hibihako.app.ui.components.controls.SettingsItem
 import io.hibihako.app.ui.components.controls.SettingsSection
 import io.hibihako.app.ui.components.controls.SettingsToggle
+import io.hibihako.app.ui.text.userText
 
 @Composable
 internal fun HomeSettings(
@@ -40,6 +41,8 @@ internal fun HomeSettings(
     onEventOrderChange: (EventOrder) -> Unit,
     futureArrow: ArrowDirection,
     onFutureArrowChange: (ArrowDirection) -> Unit,
+    convertChinese: Boolean,
+    onConvertChineseChange: (Boolean) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     SettingsSection(
@@ -64,6 +67,12 @@ internal fun HomeSettings(
         ) { reversed ->
             onFutureArrowChange(if (reversed) ArrowDirection.Left else ArrowDirection.Right)
         }
+        SettingsToggle(
+            label = stringResource(R.string.convert_chinese),
+            checked = convertChinese,
+            enabled = true,
+            onChange = onConvertChineseChange,
+        )
     }
 }
 
@@ -73,7 +82,7 @@ private fun HomeTitleSetting(title: String?, onSave: (String) -> Unit) {
     val default = stringResource(R.string.home_title)
     val current = title ?: default
     var editing by rememberSaveable { mutableStateOf(false) }
-    SettingsItem(label, onClick = { editing = true }, selectedValue = current) {
+    SettingsItem(label, onClick = { editing = true }, selectedValue = title?.let { userText(it) } ?: default) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
     }
     if (!editing) return

@@ -5,14 +5,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -34,9 +34,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.hibihako.app.R
 import io.hibihako.app.ui.layout.actionIconSize
-import io.hibihako.app.ui.layout.spacingExtraSmall
+import io.hibihako.app.ui.layout.colorSwatchSize
+import io.hibihako.app.ui.layout.settingsLabelWidthFraction
 import io.hibihako.app.ui.layout.spacingLarge
 import io.hibihako.app.ui.layout.spacingMedium
 import io.hibihako.app.ui.layout.spacingSmall
@@ -90,7 +92,6 @@ private fun SettingLeadingIcon(icon: Painter?, enabled: Boolean) {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsItem(
     label: String,
@@ -114,30 +115,34 @@ internal fun SettingsItem(
         if (selectedValue == null) {
             Text(label, Modifier.weight(1f), color = labelColor, style = MaterialTheme.typography.bodyLarge)
         } else {
-            FlowRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(spacingExtraSmall),
-            ) {
-                Text(
-                    label,
-                    modifier = Modifier.align(Alignment.CenterVertically).padding(end = spacingMedium),
-                    color = labelColor,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val swatchWidth = if (swatch == null) 0.dp else colorSwatchSize + spacingSmall
+                val textWidth = (maxWidth - spacingMedium - swatchWidth).coerceAtLeast(0.dp)
                 Row(
-                    modifier = Modifier.align(Alignment.CenterVertically),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacingSmall),
+                    horizontalArrangement = Arrangement.spacedBy(spacingMedium),
                 ) {
-                    if (swatch != null) ColorSwatch(swatch)
                     Text(
-                        selectedValue,
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                        color = if (enabled) colors.primary else colors.disabledContentColor,
-                        maxLines = 1,
-                        softWrap = false,
+                        label,
+                        modifier = Modifier.widthIn(max = textWidth * settingsLabelWidthFraction),
+                        color = labelColor,
+                        style = MaterialTheme.typography.bodyLarge,
                     )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacingSmall, Alignment.End),
+                    ) {
+                        if (swatch != null) ColorSwatch(swatch)
+                        Text(
+                            selectedValue,
+                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                            color = if (enabled) colors.primary else colors.disabledContentColor,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
             }
         }
